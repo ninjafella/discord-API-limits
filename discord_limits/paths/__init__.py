@@ -11,3 +11,19 @@ from .stagePaths import StagePaths
 from .stickerPaths import StickerPaths
 from .userPaths import UserPaths
 from .webhookPaths import WebhookPaths
+
+__all__ = [
+    "Paths",
+    "ApplicationPaths",
+    "AuditPaths",
+    "AutoModerationPaths",
+    "ChannelPaths",
+    "EmojiPaths",
+    "GuildPaths",
+    "InteractionsPaths",
+    "InvitePaths",
+    "StagePaths",
+    "StickerPaths",
+    "UserPaths",
+    "WebhookPaths",
+]

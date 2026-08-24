@@ -168,7 +168,7 @@ class UserPaths:
         payload = {
             "recipient_id": recipient_id,
         }
-        path = f"/users/@me/channels"
+        path = "/users/@me/channels"
 
         return await self._client._request("POST", path, json=payload)
 
@@ -194,7 +194,7 @@ class UserPaths:
         }
         if nicks is not None:
             payload["nicks"] = nicks
-        path = f"/users/@me/channels"
+        path = "/users/@me/channels"
 
         return await self._client._request("POST", path, json=payload)
 

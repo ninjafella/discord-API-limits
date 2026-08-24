@@ -1,5 +1,5 @@
 from aiohttp import ClientResponse
-from typing import Optional, TYPE_CHECKING
+from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from discord_limits.client import DiscordClient

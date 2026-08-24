@@ -5,3 +5,5 @@ __copyright__ = "Copyright 2022-present ninjafella"
 __version__ = "2.0.3"
 
 from .client import DiscordClient
+
+__all__ = ["DiscordClient"]
