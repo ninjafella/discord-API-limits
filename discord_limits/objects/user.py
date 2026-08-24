@@ -22,8 +22,17 @@ class User:
     def pfp(self) -> str:
         if self.avatar:
             return f"https://cdn.discordapp.com/avatars/{self.id}/{self.avatar}.png"
-        number = int(self.discriminator) % 5
-        return f"https://cdn.discordapp.com/embed/avatars/{number}.png"
+        # Users on the new username system have a discriminator of "0"; their
+        # default avatar is derived from the user ID rather than the
+        # discriminator. Fall back gracefully if the discriminator isn't numeric.
+        if self.discriminator in (None, "", "0"):
+            index = (int(self.id) >> 22) % 6 if self.id else 0
+        else:
+            try:
+                index = int(self.discriminator) % 5
+            except ValueError:
+                index = 0
+        return f"https://cdn.discordapp.com/embed/avatars/{index}.png"
 
     @classmethod
     async def from_response(cls, data: dict) -> "User":

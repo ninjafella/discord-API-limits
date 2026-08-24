@@ -1,6 +1,5 @@
 from dataclasses import dataclass
 from typing import Optional, List
-from datetime import datetime
 from .user import User
 
 
