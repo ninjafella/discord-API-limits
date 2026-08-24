@@ -166,6 +166,11 @@ class GuildPaths:
             "features",
             "description",
             "premium_progress_bar_enabled",
+            "icon",
+            "banner",
+            "splash",
+            "discovery_splash",
+            "safety_alerts_channel_id",
         )
         payload.update(
             {k: v for k, v in options.items() if k in valid_keys and v is not None}
@@ -502,7 +507,7 @@ class GuildPaths:
         if channel_id is not None:
             payload["channel_id"] = channel_id
         if timeout is not None:
-            payload["timeout"] = timeout
+            payload["communication_disabled_until"] = timeout
 
         return await self._client._request(
             "PATCH", path, json=payload, headers={"X-Audit-Log-Reason": reason}
@@ -669,6 +674,7 @@ class GuildPaths:
         guild_id: int,
         delete_message_days: int = 0,
         reason: Optional[str] = None,
+        delete_message_seconds: Optional[int] = None,
     ) -> ClientResponse:
         """Ban a user from a guild.
 
@@ -679,9 +685,13 @@ class GuildPaths:
         guild_id : int
             The ID of the guild to ban the user from.
         delete_message_days : int, optional
-            Number of days to delete messages for (0-7), by default 0
+            Number of days to delete messages for (0-7), by default 0.
+            Deprecated by Discord in favour of ``delete_message_seconds``.
         reason : str, optional
             A reason for this action that will be displayed in the audit log, by default None
+        delete_message_seconds : int, optional
+            Number of seconds of messages to delete (0-604800). Takes
+            precedence over ``delete_message_days`` when provided.
 
         Returns
         -------
@@ -691,19 +701,25 @@ class GuildPaths:
         Raises
         ------
         InvalidParams
-            If the delete_message_days is not an integer between 0 and 7.
+            If the message deletion window is out of range.
         """
-        if 0 > delete_message_days or delete_message_days > 7:
-            raise InvalidParams("limit must be between 0 and 7")
+        if delete_message_seconds is None:
+            if 0 > delete_message_days or delete_message_days > 7:
+                raise InvalidParams("delete_message_days must be between 0 and 7")
+            delete_message_seconds = delete_message_days * 86400
+        if 0 > delete_message_seconds or delete_message_seconds > 604800:
+            raise InvalidParams(
+                "delete_message_seconds must be between 0 and 604800"
+            )
 
         path = f"/guilds/{guild_id}/bans/{user_id}"
 
-        params = {
-            "delete_message_days": delete_message_days,
+        payload = {
+            "delete_message_seconds": delete_message_seconds,
         }
 
         return await self._client._request(
-            "PUT", path, params=params, headers={"X-Audit-Log-Reason": reason}
+            "PUT", path, json=payload, headers={"X-Audit-Log-Reason": reason}
         )
 
     async def unban(
@@ -756,6 +772,7 @@ class GuildPaths:
         unicode_emoji: Optional[str] = None,
         mentionable: Optional[bool] = None,
         reason: Optional[str] = None,
+        icon: Optional[str] = None,
     ) -> ClientResponse:
         """Create a role in a guild.
 
@@ -797,6 +814,8 @@ class GuildPaths:
             payload["unicode_emoji"] = unicode_emoji
         if mentionable is not None:
             payload["mentionable"] = mentionable
+        if icon is not None:
+            payload["icon"] = icon
         return await self._client._request(
             "POST", path, json=payload, headers={"X-Audit-Log-Reason": reason}
         )
@@ -857,6 +876,7 @@ class GuildPaths:
             "hoist",
             "unicode_emoji",
             "mentionable",
+            "icon",
         )
         payload = {k: v for k, v in fields.items() if k in valid_keys}
         return await self._client._request(
@@ -888,7 +908,7 @@ class GuildPaths:
         )
 
     async def estimate_pruned_members(
-        self, guild_id: int, days: int = 7, roles: Optional[str] = None
+        self, guild_id: int, days: int = 7, roles: Optional[List[int]] = None
     ) -> ClientResponse:
         """Get the number of members that would be removed from a guild if prune was run.
 
@@ -919,8 +939,9 @@ class GuildPaths:
         params = {
             "days": days,
         }
-        if roles is not None:
-            params["include_roles"] = ", ".join(roles)  # type: ignore
+        if roles:
+            # GET prune count takes a comma-delimited list of snowflakes.
+            params["include_roles"] = ",".join(str(role) for role in roles)
 
         return await self._client._request("GET", path, params=params)
 
@@ -967,7 +988,8 @@ class GuildPaths:
             "compute_prune_count": compute_prune_count,
         }
         if roles:
-            payload["include_roles"] = ", ".join(roles)  # type: ignore
+            # Begin Guild Prune (POST) takes an array of snowflakes.
+            payload["include_roles"] = list(roles)
 
         return await self._client._request(
             "POST", path, json=payload, headers={"X-Audit-Log-Reason": reason}
