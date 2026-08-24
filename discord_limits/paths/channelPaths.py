@@ -8,6 +8,8 @@ if TYPE_CHECKING:
     from discord_limits import DiscordClient
 
 import datetime
+from urllib.parse import quote
+
 from discord_limits import helpers
 
 ISO8601_timestamp = TypeVar("ISO8601_timestamp", str, bytes)
@@ -79,6 +81,12 @@ class ChannelPaths:
             "invitable",
             "default_auto_archive_duration",
             "flags",
+            "available_tags",
+            "applied_tags",
+            "default_reaction_emoji",
+            "default_thread_rate_limit_per_user",
+            "default_sort_order",
+            "default_forum_layout",
         )
         payload = {k: v for k, v in options.items() if k in valid_keys}
         return await self._client._request(
@@ -185,6 +193,10 @@ class ChannelPaths:
         message_reference: Optional[dict] = None,
         components: Optional[List[dict]] = None,
         sticker_ids: Optional[List[int]] = None,
+        flags: Optional[int] = None,
+        nonce: Optional[Any] = None,
+        enforce_nonce: Optional[bool] = None,
+        attachments: Optional[List[dict]] = None,
     ) -> ClientResponse:
         """Post a message to a guild text or DM channel.
 
@@ -237,6 +249,14 @@ class ChannelPaths:
             payload["components"] = components
         if sticker_ids is not None:
             payload["sticker_ids"] = sticker_ids
+        if flags is not None:
+            payload["flags"] = flags
+        if nonce is not None:
+            payload["nonce"] = nonce
+        if enforce_nonce is not None:
+            payload["enforce_nonce"] = enforce_nonce
+        if attachments is not None:
+            payload["attachments"] = attachments
 
         return await self._client._request("POST", path, json=payload)
 
@@ -279,7 +299,7 @@ class ChannelPaths:
         ClientResponse
             The response from Discord.
         """
-        path = f"/channels/{channel_id}/messages/{message_id}/reactions/{emoji}/@me"
+        path = f"/channels/{channel_id}/messages/{message_id}/reactions/{quote(str(emoji))}/@me"
         return await self._client._request("PUT", path)
 
     async def remove_own_reaction(
@@ -301,7 +321,7 @@ class ChannelPaths:
         ClientResponse
             The response from Discord.
         """
-        path = f"/channels/{channel_id}/messages/{message_id}/reactions/{emoji}/@me"
+        path = f"/channels/{channel_id}/messages/{message_id}/reactions/{quote(str(emoji))}/@me"
         return await self._client._request("DELETE", path)
 
     async def remove_reaction(
@@ -325,7 +345,7 @@ class ChannelPaths:
         ClientResponse
             The response from Discord.
         """
-        path = f"/channels/{channel_id}/messages/{message_id}/reactions/{emoji}/{member_id}"
+        path = f"/channels/{channel_id}/messages/{message_id}/reactions/{quote(str(emoji))}/{member_id}"
         return await self._client._request("DELETE", path)
 
     async def get_reactions(
@@ -335,6 +355,7 @@ class ChannelPaths:
         emoji: str,
         limit: int = 25,
         after: Optional[int] = None,
+        type: Optional[int] = None,
     ) -> ClientResponse:
         """Get a list of users that reacted with this emoji.
 
@@ -350,18 +371,29 @@ class ChannelPaths:
             Max number of users to return (1-100), by default 25
         after : int, optional
             Get users after this user ID, by default None
+        type : int, optional
+            The type of reaction (0 normal, 1 burst), by default None
 
         Returns
         -------
         ClientResponse
             A list of user objects.
+
+        Raises
+        ------
+        InvalidParams
+            The limit is not between 1 and 100.
         """
-        path = f"/channels/{channel_id}/messages/{message_id}/reactions/{emoji}"
+        if 1 > limit or limit > 100:
+            raise InvalidParams("limit must be between 1 and 100")
+        path = f"/channels/{channel_id}/messages/{message_id}/reactions/{quote(str(emoji))}"
         params = {
             "limit": limit,
         }
         if after is not None:
             params["after"] = after
+        if type is not None:
+            params["type"] = type
 
         return await self._client._request("GET", path, params=params)
 
@@ -402,7 +434,7 @@ class ChannelPaths:
         ClientResponse
             The response from Discord.
         """
-        path = f"/channels/{channel_id}/messages/{message_id}/reactions/{emoji}"
+        path = f"/channels/{channel_id}/messages/{message_id}/reactions/{quote(str(emoji))}"
         return await self._client._request("DELETE", path)
 
     async def edit_message(
@@ -948,16 +980,13 @@ class ChannelPaths:
             raise InvalidParams(
                 "content, embeds or sticker_ids must be provided for the message"
             )
-        elif (
-            auto_archive_duration != 60
-            or auto_archive_duration != 1440
-            or auto_archive_duration != 4320
-            or auto_archive_duration != 10080
-        ):
+        if auto_archive_duration not in (60, 1440, 4320, 10080):
             raise InvalidParams(
                 "auto_archive_duration must equal to 60, 1440, 4320 or 10080"
             )
-        elif 0 > rate_limit_per_user or rate_limit_per_user > 21600:  # type: ignore
+        if rate_limit_per_user is not None and (
+            0 > rate_limit_per_user or rate_limit_per_user > 21600
+        ):
             raise InvalidParams("rate_limit_per_user must be between 0 and 21600")
         valid_message_keys = (
             "content",
@@ -969,8 +998,9 @@ class ChannelPaths:
         payload = {
             "name": name[:100],
             "auto_archive_duration": auto_archive_duration,
-            "rate_limit_per_user": rate_limit_per_user,
         }
+        if rate_limit_per_user is not None:
+            payload["rate_limit_per_user"] = rate_limit_per_user
         payload["message"] = {
             k: v for k, v in message.items() if k in valid_message_keys
         }
