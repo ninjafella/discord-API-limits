@@ -2,7 +2,7 @@ from typing import TYPE_CHECKING, Any, List, Optional, TypeVar
 
 from aiohttp import ClientResponse
 
-from discord_limits.errors import *
+from discord_limits.errors import InvalidParams
 
 if TYPE_CHECKING:
     from discord_limits import DiscordClient

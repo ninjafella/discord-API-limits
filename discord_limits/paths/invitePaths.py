@@ -2,8 +2,6 @@ from typing import TYPE_CHECKING, Optional
 
 from aiohttp import ClientResponse
 
-from discord_limits.errors import *
-
 if TYPE_CHECKING:
     from discord_limits import DiscordClient
 
