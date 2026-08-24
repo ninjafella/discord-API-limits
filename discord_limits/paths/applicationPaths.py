@@ -22,7 +22,7 @@ class ApplicationPaths:
     # Application commands (global)
 
     async def get_global_application_commands(
-        self, application_id: int
+        self, application_id: int, with_localisations: bool = False
     ) -> ClientResponse:
         """Fetch all of the global commands for an application.
 
@@ -30,6 +30,8 @@ class ApplicationPaths:
         ----------
         application_id : int
             The application ID.
+        with_localisations : bool, optional
+            Whether to include full localisations dictionaries, by default False
 
         Returns
         -------
@@ -37,7 +39,10 @@ class ApplicationPaths:
             A list of application command objects.
         """
         path = f"/applications/{application_id}/commands"
-        return await self._client._request("GET", path)
+        params = {}
+        if with_localisations:
+            params["with_localizations"] = with_localisations
+        return await self._client._request("GET", path, params=params)
 
     async def create_global_application_command(
         self, application_id: int, payload: dict
@@ -101,8 +106,16 @@ class ApplicationPaths:
         path = f"/applications/{application_id}/commands/{command_id}"
         valid_keys = (
             "name",
+            "name_localizations",
             "description",
+            "description_localizations",
             "options",
+            "default_member_permissions",
+            "dm_permission",
+            "default_permission",
+            "nsfw",
+            "contexts",
+            "integration_types",
         )
         payload = {k: v for k, v in payload.items() if k in valid_keys}
         return await self._client._request("PATCH", path, json=payload)
@@ -169,7 +182,10 @@ class ApplicationPaths:
             A list of application command objects.
         """
         path = f"/applications/{application_id}/guilds/{guild_id}/commands"
-        return await self._client._request("GET", path)
+        params = {}
+        if with_localisations:
+            params["with_localizations"] = with_localisations
+        return await self._client._request("GET", path, params=params)
 
     async def create_guild_application_command(
         self, application_id: int, guild_id: int, payload: dict
@@ -239,8 +255,16 @@ class ApplicationPaths:
         path = f"/applications/{application_id}/guilds/{guild_id}/commands/{command_id}"
         valid_keys = (
             "name",
+            "name_localizations",
             "description",
+            "description_localizations",
             "options",
+            "default_member_permissions",
+            "dm_permission",
+            "default_permission",
+            "nsfw",
+            "contexts",
+            "integration_types",
         )
         payload = {k: v for k, v in payload.items() if k in valid_keys}
         return await self._client._request("PATCH", path, json=payload)
