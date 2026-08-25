@@ -28,6 +28,9 @@ setup(
     author="ninjafella",
     license="MIT",
     install_requires=["aiolimiter>=1.1.0,<2", "aiohttp>=3.9,<4"],
+    extras_require={
+        "test": ["pytest>=7.0", "pytest-asyncio>=0.21"],
+    },
     long_description=long_description,
     long_description_content_type="text/markdown",
     url="https://github.com/ninjafella/discord-API-limits",
