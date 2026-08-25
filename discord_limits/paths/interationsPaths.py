@@ -2,8 +2,6 @@ from typing import TYPE_CHECKING, Any, List, Optional
 
 from aiohttp import ClientResponse
 
-from discord_limits.errors import *
-
 if TYPE_CHECKING:
     from discord_limits import DiscordClient
 
@@ -103,12 +101,17 @@ class InteractionsPaths:
         """
         path = f"/webhooks/{application_id}/{interaction_token}/messages/@original"
 
-        payload = {
-            "content": content,
-            "embeds": embeds,
-            "allowed_mentions": allowed_mentions,
-            "components": components,
-        }
+        # Only send fields the caller specified; these edit fields are nullable,
+        # so sending null would wipe existing content/embeds/components.
+        payload = {}
+        if content is not None:
+            payload["content"] = content
+        if embeds is not None:
+            payload["embeds"] = embeds
+        if allowed_mentions is not None:
+            payload["allowed_mentions"] = allowed_mentions
+        if components is not None:
+            payload["components"] = components
 
         return await self._client._request("PATCH", path, json=payload)
 
@@ -241,12 +244,17 @@ class InteractionsPaths:
         """
         path = f"/webhooks/{application_id}/{interaction_token}/messages/{message_id}"
 
-        payload = {
-            "content": content,
-            "embeds": embeds,
-            "allowed_mentions": allowed_mentions,
-            "components": components,
-        }
+        # Only send fields the caller specified; these edit fields are nullable,
+        # so sending null would wipe existing content/embeds/components.
+        payload = {}
+        if content is not None:
+            payload["content"] = content
+        if embeds is not None:
+            payload["embeds"] = embeds
+        if allowed_mentions is not None:
+            payload["allowed_mentions"] = allowed_mentions
+        if components is not None:
+            payload["components"] = components
 
         return await self._client._request("PATCH", path, json=payload)
 
@@ -275,8 +283,8 @@ class InteractionsPaths:
         ClientResponse
             The response from Discord.
         """
-        payload = {}
+        params = {}
         if thread_id is not None:
-            payload["thread_id"] = thread_id
+            params["thread_id"] = thread_id
         path = f"/webhooks/{application_id}/{interaction_token}/messages/{message_id}"
-        return await self._client._request("DELETE", path, json=payload)
+        return await self._client._request("DELETE", path, params=params)

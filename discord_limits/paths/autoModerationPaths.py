@@ -1,8 +1,6 @@
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Optional
 
 from aiohttp import ClientResponse
-
-from discord_limits.errors import *
 
 if TYPE_CHECKING:
     from discord_limits import DiscordClient
@@ -56,7 +54,7 @@ class AutoModerationPaths:
         return await self._client._request("GET", path)
 
     async def create_auto_moderation_rule(
-        self, guild_id: int, **options: Any
+        self, guild_id: int, reason: Optional[str] = None, **options: Any
     ) -> ClientResponse:
         """Create a new rule.
 
@@ -64,6 +62,8 @@ class AutoModerationPaths:
         ----------
         guild_id : int
             The ID of the guild to create a rule in.
+        reason : str, optional
+            A reason for this action that will be displayed in the audit log, by default None
 
         Returns
         -------
@@ -82,10 +82,12 @@ class AutoModerationPaths:
             "exempt_channels",
         )
         payload = {k: v for k, v in options.items() if k in valid_keys}
-        return await self._client._request("POST", path, json=payload)
+        return await self._client._request(
+            "POST", path, json=payload, headers={"X-Audit-Log-Reason": reason}
+        )
 
     async def modify_auto_moderation_rule(
-        self, guild_id: int, rule_id: int, **options: Any
+        self, guild_id: int, rule_id: int, reason: Optional[str] = None, **options: Any
     ) -> ClientResponse:
         """Modify an existing rule.
 
@@ -95,6 +97,8 @@ class AutoModerationPaths:
             The ID of the guild to modify a rule in.
         rule_id : int
             The ID of the rule that is to be modified.
+        reason : str, optional
+            A reason for this action that will be displayed in the audit log, by default None
 
         Returns
         -------
@@ -112,10 +116,12 @@ class AutoModerationPaths:
             "exempt_channels",
         )
         payload = {k: v for k, v in options.items() if k in valid_keys}
-        return await self._client._request("PATCH", path, json=payload)
+        return await self._client._request(
+            "PATCH", path, json=payload, headers={"X-Audit-Log-Reason": reason}
+        )
 
     async def delete_auto_moderation_rule(
-        self, guild_id: int, rule_id: int
+        self, guild_id: int, rule_id: int, reason: Optional[str] = None
     ) -> ClientResponse:
         """Delete a rule.
 
@@ -125,6 +131,8 @@ class AutoModerationPaths:
             The ID of the guild to delete a rule from.
         rule_id : int
             The ID of the rule that is to be deleted.
+        reason : str, optional
+            A reason for this action that will be displayed in the audit log, by default None
 
         Returns
         -------
@@ -132,4 +140,6 @@ class AutoModerationPaths:
             The response from Discord.
         """
         path = f"/guilds/{guild_id}/auto-moderation/rules/{rule_id}"
-        return await self._client._request("DELETE", path)
+        return await self._client._request(
+            "DELETE", path, headers={"X-Audit-Log-Reason": reason}
+        )

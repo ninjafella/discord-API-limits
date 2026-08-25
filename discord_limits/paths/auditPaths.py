@@ -2,7 +2,7 @@ from typing import TYPE_CHECKING
 
 from aiohttp import ClientResponse
 
-from discord_limits.errors import *
+from discord_limits.errors import InvalidParams
 
 if TYPE_CHECKING:
     from discord_limits import DiscordClient
@@ -20,7 +20,13 @@ class AuditPaths:
         self._client = client
 
     async def get_audit_logs(
-        self, guild_id: int, limit=50, before=None, user_id=None, action_type=None
+        self,
+        guild_id: int,
+        limit=50,
+        before=None,
+        after=None,
+        user_id=None,
+        action_type=None,
     ) -> ClientResponse:
         """Get the audit logs for a guild.
 
@@ -32,6 +38,8 @@ class AuditPaths:
             The number of entries to return.
         before : int
             Entries that preceded a specific audit log entry ID
+        after : int
+            Entries with an ID greater than a specific audit log entry ID
         user_id : int
             The ID of the user to filter the logs by.
         action_type : int
@@ -55,6 +63,8 @@ class AuditPaths:
         params = {"limit": limit}
         if before is not None:
             params["before"] = before
+        if after is not None:
+            params["after"] = after
         if user_id is not None:
             params["user_id"] = user_id
         if action_type is not None:

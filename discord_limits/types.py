@@ -6,24 +6,22 @@ from typing import (
     Literal,
     TypedDict,
     TypeVar,
-    Protocol,
-    Callable,
-    Awaitable,
     TYPE_CHECKING,
-    Coroutine,
 )
-from aiohttp import ClientResponse
 from datetime import datetime
 
 if TYPE_CHECKING:
     from .rate_limits import BucketHandler
-    from .client import RequestPriority
 
 # Basic type aliases
 TokenType = Literal["bot", "bearer", "user", None]
 PathStr = str
 BucketHash = str
 JSONDict = Dict[str, Any]
+
+RequestData = Union[Dict[str, Any], None]
+RequestHeaders = Dict[str, str]
+RequestParams = Dict[str, Any]
 
 
 class RateLimitHeaders(TypedDict, total=False):
@@ -50,29 +48,6 @@ class ErrorResponse(DiscordResponse):
     errors: Dict[str, Any]
 
 
-RequestData = Union[Dict[str, Any], None]
-RequestHeaders = Dict[str, str]
-RequestParams = Dict[str, Any]
-
-
-# Method signature type for the request function
-class AsyncRequestFunction(Protocol):
-    async def __call__(
-        self,
-        method: str,
-        path: str,
-        *,
-        headers: Optional[RequestHeaders] = None,
-        json: Optional[JSONDict] = None,
-        params: Optional[RequestParams] = None,
-        auth: bool = True,
-        metadata: Optional[str] = None,
-        _attempts: int = 0,
-        priority: "RequestPriority" = ...,  # Using ... as a placeholder for the default value
-    ) -> ClientResponse: ...
-
-
-# Rate limiting types
 class BucketInfo(TypedDict):
     """Type for bucket rate limit information"""
 

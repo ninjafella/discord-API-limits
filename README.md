@@ -15,14 +15,17 @@
 import discord_limits
 import asyncio
 
-limits_client = discord_limits.DiscordClient("YOUR_TOKEN", "bot")
-
 async def main():
-    await limits_client.channel.create_message("CHANNEL_ID", "Hello World!")
+    # Use `async with` so the underlying session is closed cleanly.
+    async with discord_limits.DiscordClient("YOUR_TOKEN", "bot") as client:
+        await client.channel.create_message(CHANNEL_ID, "Hello World!")
 
 asyncio.run(main())
 
 ```
+
+> The client opens its HTTP session lazily, so it must be created and used
+> inside a running event loop (e.g. within `asyncio.run`).
 
 ---
 ### Requires:

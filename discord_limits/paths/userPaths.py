@@ -2,7 +2,7 @@ from typing import TYPE_CHECKING, List, Optional
 
 from aiohttp import ClientResponse
 
-from discord_limits.errors import *
+from discord_limits.errors import InvalidParams
 
 if TYPE_CHECKING:
     from discord_limits import DiscordClient
@@ -46,13 +46,22 @@ class UserPaths:
         path = f"/users/{user_id}"
         return await self._client._request("GET", path)
 
-    async def edit_current_user(self, username: str) -> ClientResponse:
+    async def edit_current_user(
+        self,
+        username: Optional[str] = None,
+        avatar: Optional[str] = None,
+        banner: Optional[str] = None,
+    ) -> ClientResponse:
         """Edit the current user.
 
         Parameters
         ----------
-        username : str
-            The new username.
+        username : str, optional
+            The new username, by default None
+        avatar : str, optional
+            The new avatar as image data, by default None
+        banner : str, optional
+            The new banner as image data, by default None
 
         Returns
         -------
@@ -60,7 +69,13 @@ class UserPaths:
             A user object.
         """
         path = "/users/@me"
-        payload = {"username": username}
+        payload = {}
+        if username is not None:
+            payload["username"] = username
+        if avatar is not None:
+            payload["avatar"] = avatar
+        if banner is not None:
+            payload["banner"] = banner
         return await self._client._request("PATCH", path, json=payload)
 
     async def get_current_user_guilds(
@@ -153,7 +168,7 @@ class UserPaths:
         payload = {
             "recipient_id": recipient_id,
         }
-        path = f"/users/@me/channels"
+        path = "/users/@me/channels"
 
         return await self._client._request("POST", path, json=payload)
 
@@ -177,7 +192,9 @@ class UserPaths:
         payload = {
             "access_tokens": access_tokens,
         }
-        path = f"/users/@me/channels"
+        if nicks is not None:
+            payload["nicks"] = nicks
+        path = "/users/@me/channels"
 
         return await self._client._request("POST", path, json=payload)
 

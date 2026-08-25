@@ -2,7 +2,7 @@ from typing import TYPE_CHECKING, Any, List, Optional
 
 from aiohttp import ClientResponse
 
-from discord_limits.errors import *
+from discord_limits.errors import InvalidParams
 
 if TYPE_CHECKING:
     from discord_limits import DiscordClient
@@ -249,6 +249,8 @@ class WebhookPaths:
         embeds: Optional[List[dict]] = None,
         allowed_mentions: Any = None,
         components: Optional[List[Any]] = None,
+        flags: Optional[int] = None,
+        thread_name: Optional[str] = None,
     ) -> ClientResponse:
         """Execute a webhook.
 
@@ -288,8 +290,10 @@ class WebhookPaths:
             If content or embeds are provided.
         """
         path = f"/webhooks/{webhook_id}/{webhook_token}"
-        if content is None and embeds is None:
-            raise InvalidParams("content or embeds must be provided")
+        if content is None and embeds is None and components is None and thread_name is None:
+            raise InvalidParams(
+                "content, embeds, components or thread_name must be provided"
+            )
 
         params = {}
         if wait is not None:
@@ -313,6 +317,10 @@ class WebhookPaths:
             payload["allowed_mentions"] = allowed_mentions
         if components is not None:
             payload["components"] = components
+        if flags is not None:
+            payload["flags"] = flags
+        if thread_name is not None:
+            payload["thread_name"] = thread_name
 
         return await self._client._request(
             "POST", path, json=payload, params=params, auth=False
@@ -344,7 +352,10 @@ class WebhookPaths:
             A message object.
         """
         path = f"/webhooks/{webhook_id}/{webhook_token}/messages/{message_id}"
-        return await self._client._request("GET", path, auth=False)
+        params = {}
+        if thread_id is not None:
+            params["thread_id"] = thread_id
+        return await self._client._request("GET", path, params=params, auth=False)
 
     async def edit_webhook_message(
         self,
@@ -385,16 +396,31 @@ class WebhookPaths:
         """
         path = f"/webhooks/{webhook_id}/{webhook_token}/messages/{message_id}"
 
-        payload = {
-            "content": content,
-            "embeds": embeds,
-            "allowed_mentions": allowed_mentions,
-            "components": components,
-        }
-        return await self._client._request("PATCH", path, json=payload, auth=False)
+        params = {}
+        if thread_id is not None:
+            params["thread_id"] = thread_id
+
+        # Only send fields the caller specified; these edit fields are nullable,
+        # so sending null would wipe existing content/embeds/components.
+        payload = {}
+        if content is not None:
+            payload["content"] = content
+        if embeds is not None:
+            payload["embeds"] = embeds
+        if allowed_mentions is not None:
+            payload["allowed_mentions"] = allowed_mentions
+        if components is not None:
+            payload["components"] = components
+        return await self._client._request(
+            "PATCH", path, json=payload, params=params, auth=False
+        )
 
     async def delete_webhook_message(
-        self, webhook_id: int, webhook_token: str, message_id: int
+        self,
+        webhook_id: int,
+        webhook_token: str,
+        message_id: int,
+        thread_id: Optional[int] = None,
     ) -> ClientResponse:
         """Delete a message from a webhook.
 
@@ -406,6 +432,8 @@ class WebhookPaths:
             The token of the webhook to delete the message from.
         message_id : int
             The ID of the message to delete.
+        thread_id : int, optional
+            ID of the thread the message is in, by default None
 
         Returns
         -------
@@ -413,4 +441,9 @@ class WebhookPaths:
             The response from Discord.
         """
         path = f"/webhooks/{webhook_id}/{webhook_token}/messages/{message_id}"
-        return await self._client._request("DELETE", path, auth=False)
+        params = {}
+        if thread_id is not None:
+            params["thread_id"] = thread_id
+        return await self._client._request(
+            "DELETE", path, params=params, auth=False
+        )
