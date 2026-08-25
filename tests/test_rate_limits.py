@@ -29,20 +29,20 @@ async def test_bucket_waits_when_exhausted():
     bh.reset = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(
         seconds=0.15
     )
-    start = asyncio.get_event_loop().time()
+    start = asyncio.get_running_loop().time()
     async with bh:
         pass
-    elapsed = asyncio.get_event_loop().time() - start
+    elapsed = asyncio.get_running_loop().time() - start
     assert elapsed >= 0.1
 
 
 async def test_bucket_lock_blocks_until_released():
     bh = BucketHandler()
     bh.lock_for(0.1)  # simulate a 429 cooldown
-    start = asyncio.get_event_loop().time()
+    start = asyncio.get_running_loop().time()
     async with bh:  # __aenter__ waits on the lock
         pass
-    elapsed = asyncio.get_event_loop().time() - start
+    elapsed = asyncio.get_running_loop().time() - start
     assert elapsed >= 0.08
 
 
