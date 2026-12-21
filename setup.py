@@ -23,6 +23,8 @@ setup(
     packages=find_packages(
         include=["discord_limits", "discord_limits.paths", "discord_limits.objects"]
     ),
+    # py.typed tells type checkers and IDEs to use the library's type hints.
+    package_data={"discord_limits": ["py.typed"]},
     version=version,
     description="Make Discord API calls without having to worry about ratelimits.",
     author="ninjafella",

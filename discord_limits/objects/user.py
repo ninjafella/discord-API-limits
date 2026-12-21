@@ -1,53 +1,148 @@
-from dataclasses import dataclass
-from typing import Optional
+"""The :class:`User` model."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from .base import Model, Snowflake, model
+
+__all__ = ["User"]
+
+# Base URL for avatars, icons and other images. Shared with guild.py.
+CDN = "https://cdn.discordapp.com"
 
 
-@dataclass
-class User:
-    id: str
+@model
+class User(Model):
+    """A Discord user (or bot account).
+
+    See https://discord.com/developers/docs/resources/user#user-object
+
+    Attributes
+    ----------
+    id : int
+        The user's ID.
+    username : str
+        The user's unique username.
+    discriminator : str
+        The old four-digit tag. ``"0"`` for everyone on the new username
+        system, which is nearly everyone except some bots.
+    global_name : str or None
+        The display name the user has chosen, if any. See
+        :attr:`display_name`.
+    avatar : str or None
+        The avatar hash. Use :attr:`avatar_url` for a usable URL.
+    bot : bool
+        Whether the account is a bot.
+    system : bool
+        Whether the account is an official Discord system user.
+    mfa_enabled : bool or None
+        Whether the user has two-factor authentication on.
+    banner : str or None
+        The profile banner hash.
+    accent_color : int or None
+        The profile banner colour as an integer, if no banner image is set.
+    locale : str or None
+        The user's chosen language, e.g. ``"en-GB"``.
+    verified : bool or None
+        Whether the email address is verified. Requires the ``email`` OAuth2
+        scope.
+    email : str or None
+        The user's email address. Requires the ``email`` OAuth2 scope.
+    flags : int or None
+        Account flags as a bitset.
+    premium_type : int or None
+        The Nitro tier: 0 none, 1 Classic, 2 Nitro, 3 Basic.
+    public_flags : int or None
+        Badges shown on the profile, as a bitset.
+    avatar_decoration_data : dict or None
+        The avatar decoration, if any.
+    """
+
+    id: Snowflake
     username: str
-    discriminator: str
-    avatar: Optional[str] = None
-    public_flags: Optional[int] = None
+    discriminator: str = "0"
+    global_name: str | None = None
+    avatar: str | None = None
     bot: bool = False
     system: bool = False
-    mfa_enabled: bool = False
-    locale: Optional[str] = None
-    verified: Optional[bool] = None
-    email: Optional[str] = None
-    flags: Optional[int] = None
-    premium_type: Optional[int] = None
+    mfa_enabled: bool | None = None
+    banner: str | None = None
+    accent_color: int | None = None
+    locale: str | None = None
+    verified: bool | None = None
+    email: str | None = None
+    flags: int | None = None
+    premium_type: int | None = None
+    public_flags: int | None = None
+    avatar_decoration_data: dict[str, Any] | None = None
 
     @property
-    def pfp(self) -> str:
+    def mention(self) -> str:
+        """A string that mentions (pings) this user in a message.
+
+        Returns
+        -------
+        str
+            For example ``"<@80351110224678912>"``.
+        """
+        return f"<@{self.id}>"
+
+    @property
+    def display_name(self) -> str:
+        """The name Discord shows for this user outside of a server.
+
+        Returns
+        -------
+        str
+            :attr:`global_name` if set, otherwise :attr:`username`. Use
+            :attr:`Member.display_name` inside a server, since that also
+            takes nicknames into account.
+        """
+        return self.global_name or self.username
+
+    @property
+    def avatar_url(self) -> str:
+        """The URL of the user's avatar.
+
+        Returns
+        -------
+        str
+            A ``.gif`` URL for animated avatars, ``.png`` otherwise. Falls
+            back to :attr:`default_avatar_url` if no avatar is set.
+        """
         if self.avatar:
-            return f"https://cdn.discordapp.com/avatars/{self.id}/{self.avatar}.png"
-        # Users on the new username system have a discriminator of "0"; their
-        # default avatar is derived from the user ID rather than the
-        # discriminator. Fall back gracefully if the discriminator isn't numeric.
-        if self.discriminator in (None, "", "0"):
-            index = (int(self.id) >> 22) % 6 if self.id else 0
+            # Animated avatar hashes start with "a_".
+            ext = "gif" if self.avatar.startswith("a_") else "png"
+            return f"{CDN}/avatars/{self.id}/{self.avatar}.{ext}"
+        return self.default_avatar_url
+
+    @property
+    def default_avatar_url(self) -> str:
+        """The URL of the default avatar Discord shows when none is set.
+
+        Returns
+        -------
+        str
+            One of Discord's six coloured default avatars.
+        """
+        if self.discriminator in ("", "0"):
+            # New username system: the index comes from the user ID.
+            index = (self.id >> 22) % 6
         else:
+            # Legacy accounts: the index comes from the discriminator.
             try:
                 index = int(self.discriminator) % 5
             except ValueError:
                 index = 0
-        return f"https://cdn.discordapp.com/embed/avatars/{index}.png"
+        return f"{CDN}/embed/avatars/{index}.png"
 
-    @classmethod
-    async def from_response(cls, data: dict) -> "User":
-        return cls(
-            id=data.get("id", ""),
-            username=data.get("username", ""),
-            discriminator=data.get("discriminator", ""),
-            avatar=data.get("avatar"),
-            public_flags=data.get("public_flags"),
-            bot=data.get("bot", False),
-            system=data.get("system", False),
-            mfa_enabled=data.get("mfa_enabled", False),
-            locale=data.get("locale"),
-            verified=data.get("verified"),
-            email=data.get("email"),
-            flags=data.get("flags"),
-            premium_type=data.get("premium_type"),
-        )
+    def __str__(self) -> str:
+        """Return the user's display name.
+
+        Returns
+        -------
+        str
+            Same as :attr:`display_name`.
+        """
+        return self.display_name
