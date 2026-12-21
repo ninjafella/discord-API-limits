@@ -1,58 +1,80 @@
 # Configuration file for the Sphinx documentation builder.
-# This file only contains a selection of the most common options. For a full
-# list see the documentation:
-# https://www.sphinx-doc.org/en/master/usage/configuration.html
+# Full list of options: https://www.sphinx-doc.org/en/master/usage/configuration.html
+#
+# Build locally from the repo root with:
+#     python -m sphinx -W -b html docs/source docs/build/html
+# (-W turns warnings into errors, matching Read the Docs' fail_on_warning.)
+
+import os
+import re
+import sys
 
 # -- Path setup --------------------------------------------------------------
 
-# If extensions (or modules to document with autodoc) are in another directory,
-# add these directories to sys.path here. If the directory is relative to the
-# documentation root, use os.path.abspath to make it absolute, like shown here.
-
-import os
-import sys
-
-sys.path.insert(0, os.path.abspath("../../"))
+# Make the package importable for autodoc without installing it.
+ROOT = os.path.abspath("../../")
+sys.path.insert(0, ROOT)
 
 
 # -- Project information -----------------------------------------------------
 
 project = "discord_limits"
-copyright = "2024, ninjafella"
 author = "ninjafella"
+copyright = "2022-present, ninjafella"
 
-# The full version, including alpha/beta/rc tags
-release = "2.0.3"
+# Read the version from discord_limits/__init__.py so it's only defined once.
+with open(os.path.join(ROOT, "discord_limits", "__init__.py"), encoding="utf-8") as f:
+    release = re.search(r'^__version__\s*=\s*"([^"]+)"', f.read(), re.M).group(1)
+version = ".".join(release.split(".")[:2])
 
 
 # -- General configuration ---------------------------------------------------
 
-# Add any Sphinx extension module names here, as strings. They can be
-# extensions coming with Sphinx (named 'sphinx.ext.*') or your custom
-# ones.
+extensions = [
+    "sphinx.ext.autodoc",  # Pull documentation from docstrings.
+    "sphinx.ext.napoleon",  # Understand numpy-style docstrings.
+    "sphinx.ext.intersphinx",  # Link to Python's and aiohttp's own docs.
+]
 
-extensions = ["sphinx.ext.autodoc", "sphinx.ext.napoleon"]
+# The docstrings are numpy style only.
+napoleon_google_docstring = False
+napoleon_numpy_docstring = True
+# Render "Attributes" sections as a field list inside the class entry. The
+# alternative (separate attribute entries) clashes with the attributes autodoc
+# finds on the dataclasses' slots, and every field gets documented twice.
+napoleon_use_ivar = True
+# Turn the types written in docstrings ("int or None", "list of User") into
+# links. "type" has to be pinned to the builtin: otherwise Sphinx tries to link
+# it to the many model fields called "type" and can't choose between them.
+napoleon_preprocess_types = True
+napoleon_type_aliases = {"type": ":class:`type`"}
+
+# Keep members in the order they appear in the source (which follows
+# Discord's own documentation) rather than alphabetical.
 autodoc_member_order = "bysource"
+# Types are written in the docstrings, so don't repeat them from the
+# annotations. This also keeps the very long model constructors readable.
 autodoc_typehints = "none"
+# Defaults for every autodoc directive. Undocumented and underscore-prefixed
+# (internal) members are left out, so only the public API is published.
+autodoc_default_options = {
+    "members": True,
+    "undoc-members": False,
+    "private-members": False,
+    "show-inheritance": False,
+}
 
+intersphinx_mapping = {
+    "python": ("https://docs.python.org/3", None),
+    "aiohttp": ("https://docs.aiohttp.org/en/stable", None),
+}
 
-# Add any paths that contain templates here, relative to this directory.
 templates_path = ["_templates"]
-
-# List of patterns, relative to source directory, that match files and
-# directories to ignore when looking for source files.
-# This pattern also affects html_static_path and html_extra_path.
 exclude_patterns = []
 
 
 # -- Options for HTML output -------------------------------------------------
 
-# The theme to use for HTML and HTML Help pages.  See the documentation for
-# a list of builtin themes.
-#
 html_theme = "sphinx_rtd_theme"
-
-# Add any paths that contain custom static files (such as style sheets) here,
-# relative to this directory. They are copied after the builtin static files,
-# so a file named "default.css" will overwrite the builtin "default.css".
-# html_static_path = ["_static"]
+# No html_static_path: the _static folder is empty, git doesn't keep empty
+# folders, and a missing static path is a warning (an error on Read the Docs).

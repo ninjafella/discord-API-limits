@@ -6,7 +6,7 @@ from multidict import CIMultiDict
 from discord_limits.errors import (
     BadRequest,
     ErrorContext,
-    ErrorHandler,
+    _ErrorHandler,
     Forbidden,
     GatewayUnavailable,
     InternalServerError,
@@ -35,35 +35,35 @@ from discord_limits.errors import (
 )
 def test_status_maps_to_expected_error(status, expected):
     with pytest.raises(expected):
-        ErrorHandler.raise_for_status(status=status, headers={}, response={})
+        _ErrorHandler.raise_for_status(status=status, headers={}, response={})
 
 
 def test_unmapped_4xx_is_unknown_error():
     with pytest.raises(UnknownError):
-        ErrorHandler.raise_for_status(status=418, headers={}, response={})
+        _ErrorHandler.raise_for_status(status=418, headers={}, response={})
 
 
 def test_unmapped_5xx_is_retryable_server_error():
     with pytest.raises(ServerError):
-        ErrorHandler.raise_for_status(status=599, headers={}, response={})
+        _ErrorHandler.raise_for_status(status=599, headers={}, response={})
 
 
 def test_5xx_errors_are_server_errors():
     # 500/502/503/504 should all be catchable as the retryable ServerError base.
     for status in (500, 502, 503, 504):
         with pytest.raises(ServerError):
-            ErrorHandler.raise_for_status(status=status, headers={}, response={})
+            _ErrorHandler.raise_for_status(status=status, headers={}, response={})
 
 
 def test_status_below_400_does_not_raise():
     # Should simply return without raising.
-    ErrorHandler.raise_for_status(status=200, headers={}, response={})
-    ErrorHandler.raise_for_status(status=204, headers={}, response={})
+    _ErrorHandler.raise_for_status(status=200, headers={}, response={})
+    _ErrorHandler.raise_for_status(status=204, headers={}, response={})
 
 
 def test_api_message_and_code_are_surfaced():
     with pytest.raises(Forbidden) as exc_info:
-        ErrorHandler.raise_for_status(
+        _ErrorHandler.raise_for_status(
             status=403,
             headers={},
             response={"message": "Missing Permissions", "code": 50013},

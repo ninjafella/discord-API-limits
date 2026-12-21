@@ -275,7 +275,7 @@ class InteractionsPaths:
             The token of the interaction to delete the followup message for.
         message_id : int
             The ID of the message to delete.
-        thread_id : id, optional
+        thread_id : int, optional
             ID of the thread the message is in, by default None
 
         Returns

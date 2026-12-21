@@ -343,7 +343,7 @@ class WebhookPaths:
             The token of the webhook to get the message from.
         message_id : int
             The ID of the message to get.
-        thread_id : id, optional
+        thread_id : int, optional
             The ID of the thread to get the message from, by default None
 
         Returns

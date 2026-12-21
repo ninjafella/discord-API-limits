@@ -3,25 +3,35 @@ Client
 
 .. currentmodule:: discord_limits
 
-.. toctree::
-    :maxdepth: 2
-    :caption: Paths
+:class:`DiscordClient` is the entry point. Its endpoint methods are grouped
+into namespaces by the part of Discord they belong to, for example
+``client.channel.create_message(...)`` or ``client.guild.get_roles(...)``.
+Each namespace has its own page below.
 
-    Application paths<application.rst>
-    Audit logs paths<audit_logs.rst>
-    Auto moderation paths<auto_moderation.rst>
-    Channel paths<channel.rst>
-    Emoji paths<emoji.rst>
-    Guild paths<guild.rst>
-    Interactions paths<interactions.rst>
-    Invite paths<invite.rst>
-    Stage paths<stage.rst>
-    Sticker paths<sticker.rst>
-    User paths<user.rst>
-    Webhook paths<webhook.rst>
+.. toctree::
+    :maxdepth: 1
+    :caption: Endpoints
+
+    Application<application.rst>
+    Audit logs<audit_logs.rst>
+    Auto moderation<auto_moderation.rst>
+    Channel<channel.rst>
+    Emoji<emoji.rst>
+    Guild<guild.rst>
+    Interactions<interactions.rst>
+    Invite<invite.rst>
+    Stage<stage.rst>
+    Sticker<sticker.rst>
+    User<user.rst>
+    Webhook<webhook.rst>
 
 DiscordClient
 -------------
+
 .. autoclass:: DiscordClient
-    :members:
     :inherited-members:
+
+RequestMetrics
+--------------
+
+.. autoclass:: discord_limits.client.RequestMetrics

@@ -1,39 +1,66 @@
-Welcome to discord_limits' documentation!
-=========================================
+discord_limits
+==============
+
+Make asynchronous requests to the Discord API without having to worry about
+rate limits.
+
+``discord_limits`` tracks Discord's per-route rate limit buckets and the
+global limit for you. Requests wait when a bucket is empty, a ``429 Too Many
+Requests`` response is retried after the time Discord asks for, and
+temporary server errors are retried with a back-off.
 
 .. toctree::
-   :maxdepth: 3
+   :maxdepth: 2
+   :caption: Reference
 
    Client<client.rst>
+   Models<models.rst>
+   Errors<errors.rst>
+   Helpers<helpers.rst>
+
+
+Installation
+============
+
+Requires Python 3.11 or newer.
+
+.. code:: sh
+
+   pip install discord_limits
 
 
 Basic usage
 ===========
 
+Use the client with ``async with`` so its connection is closed afterwards.
+API methods are grouped by the part of Discord they belong to, such as
+``client.channel`` and ``client.guild``.
+
 .. code:: py
 
-   import discord_limits
-   import os
    import asyncio
+   import os
 
-   limitsClient = discord_limits.DiscordClient(os.environ.get('TOKEN'))
+   import discord_limits
+
 
    async def main():
-      await limitsClient.create_message(123456789012345678, content='Hello World!')
+       async with discord_limits.DiscordClient(os.environ["TOKEN"]) as client:
+           await client.channel.create_message(123456789012345678, content="Hello World!")
 
 
-   asyncio.get_event_loop().run_until_complete(main())
+   asyncio.run(main())
 
 
-Requires:
-=========
+Requires
+========
 
-*  `aiolimiter <https://pypi.org/project/aiolimiter/>`__
 *  `aiohttp <https://pypi.org/project/aiohttp/>`__
+*  `aiolimiter <https://pypi.org/project/aiolimiter/>`__
 
 
-Based off of:
-=============
+Based on
+========
 
 *  `unbelipy <https://github.com/chrisdewa/unbelipy>`__
 *  `discord.py <https://github.com/Rapptz/discord.py>`__
