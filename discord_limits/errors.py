@@ -3,13 +3,14 @@
 There are two families of exception:
 
 * **Library errors** raised before or around a request:
-  :class:`InvalidParams`, :class:`NoResponse`, :class:`MaxAttemptsReached`
-  and :class:`OldMessageID`.
+  :class:`InvalidParams`, :class:`NoResponse`, :class:`MaxAttemptsReached`,
+  :class:`ClientClosed` and :class:`OldMessageID`.
 * **HTTP errors** raised when Discord answers with a 4xx or 5xx status. They
   all derive from :class:`ResponseError`, which carries the status code,
   headers and parsed JSON body. 5xx errors additionally derive from
-  :class:`ServerError`; the client retries those automatically with
-  exponential backoff before giving up.
+  :class:`ServerError`. The client retries those automatically with
+  exponential backoff, but only for requests that are safe to repeat (not
+  ``POST``).
 
 Examples
 --------
@@ -30,6 +31,7 @@ __all__ = [
     "InvalidParams",
     "NoResponse",
     "MaxAttemptsReached",
+    "ClientClosed",
     "ErrorContext",
     "ResponseError",
     "ServerError",
@@ -67,7 +69,18 @@ class MaxAttemptsReached(Exception):
 
     Requests that receive a 429 (rate limited) or a 5xx (server error) are
     retried automatically. Once the number of attempts reaches the client's
-    ``max_attempts`` this exception is raised instead of trying again.
+    ``max_attempts`` this exception is raised instead of trying again. The
+    last error is available as ``__cause__``.
+    """
+
+    pass
+
+
+class ClientClosed(Exception):
+    """Raised when a request is made on a client that has been closed.
+
+    A closed client can't be reopened. Create a new
+    :class:`~discord_limits.DiscordClient` instead.
     """
 
     pass
@@ -228,7 +241,14 @@ class TooManyRequests(ResponseError):
         is present or parseable.
     is_global : bool
         ``True`` if this was the global rate limit rather than a per-route
-        bucket limit.
+        bucket limit. The client then pauses *every* request, not just this
+        route's.
+    scope : str or None
+        Discord's ``X-RateLimit-Scope`` header: ``"user"`` (this bot's
+        per-route limit), ``"global"`` (this bot's global limit) or
+        ``"shared"`` (a limit on the resource itself, shared with everyone
+        using it). Shared 429s don't count towards Discord's invalid-request
+        limit. None if the header wasn't sent.
     """
 
     def __init__(self, context: ErrorContext):
@@ -256,7 +276,9 @@ class TooManyRequests(ResponseError):
         # of ``global``.
         is_global = bool(body.get("global")) if isinstance(body, dict) else False
         is_global = is_global or _truthy(_get_ci(headers, "X-RateLimit-Global"))
-        is_global = is_global or str(_get_ci(headers, "X-RateLimit-Scope") or "").lower() == "global"
+        scope = _get_ci(headers, "X-RateLimit-Scope")
+        self.scope = str(scope).lower() if scope is not None else None
+        is_global = is_global or self.scope == "global"
         self.is_global = is_global
 
 
@@ -276,13 +298,12 @@ class OldMessageID(Exception):
 
     Attributes
     ----------
-    message : int
-        The ID of the offending message. (Note: despite the name, this holds
-        the message *ID*, not the error text.)
+    message_id : int
+        The ID of the offending message.
     """
 
     def __init__(self, message_id: int, msg: str):
-        self.message = message_id
+        self.message_id = message_id
         super().__init__(msg)
 
 

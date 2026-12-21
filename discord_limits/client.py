@@ -9,35 +9,35 @@ Notes
 -----
 For every call, :meth:`DiscordClient._request`:
 
-1. Builds the headers and a *bucket path* key such as
-   ``"GET:/channels/123/messages"``.
-2. Passes through the global 50 requests/second limiter.
-3. If the bucket for that path is already known, waits on its
-   :class:`~discord_limits.rate_limits.BucketHandler` and sends the request.
-   If not, takes the per-path discovery lock, sends a single probe request
-   and records the bucket hash Discord reports.
-4. Updates the bucket from the response's ``X-RateLimit-*`` headers and
+1. Builds the headers.
+2. Finds the request's :class:`~discord_limits.rate_limits.BucketHandler`,
+   keyed by Discord's bucket hash plus the channel, guild or webhook the
+   request is for, and waits until the bucket allows a request.
+3. Waits out any global pause, then takes a slot from the global 50
+   requests per second limiter (interaction endpoints skip both).
+4. Records the response's ``X-RateLimit-*`` headers on the bucket, and
    raises the matching :mod:`~discord_limits.errors` exception for a 4xx or
    5xx status.
-5. On a 429 sleeps for ``retry_after`` and retries. On a 5xx sleeps with
-   exponential backoff and retries. Both stop after ``max_attempts``.
+5. On a 429 the bucket (or, for a global 429, every request) is paused for
+   ``retry_after`` and the request is retried. A 5xx is retried with
+   exponential backoff unless the method is ``POST``. Both stop after
+   ``max_attempts``.
 """
 
 import asyncio
-import warnings
-import datetime
 import logging
+import warnings
 from sys import version_info as python_version
-from typing import Optional, Dict
+from typing import Dict, Optional
 
 from aiohttp import ClientResponse, ClientSession, ContentTypeError
 from aiohttp import __version__ as aiohttp_version
 
 from . import __version__
 from .errors import (
+    ClientClosed,
     InvalidParams,
     MaxAttemptsReached,
-    NoResponse,
     ServerError,
     TooManyRequests,
     _ErrorHandler,
@@ -55,25 +55,34 @@ __all__ = ["DiscordClient", "RequestMetrics"]
 
 logger = logging.getLogger(__name__)
 
+# Methods that are safe to send again after a 5xx. Repeating any of these
+# leaves Discord in the same state as sending it once (deleting a deleted
+# message, or setting a field to the same value). POST isn't on the list: a
+# 502 can come back after Discord has already created the message.
+_RETRYABLE_METHODS = frozenset({"GET", "HEAD", "OPTIONS", "PUT", "PATCH", "DELETE"})
+
 
 class RequestMetrics:
     """Simple counters describing a client's request activity.
 
-    Each counter counts HTTP *attempts*, not logical requests: a request that
-    is retried after a 429 or 5xx increments :attr:`requests_total` once per
-    attempt.
+    The request counters count calls, not HTTP attempts: a call that is
+    retried twice and then succeeds adds 1 to :attr:`requests_total` and
+    :attr:`requests_successful`, and 2 to :attr:`retries`.
 
     Attributes
     ----------
     requests_total : int
-        Number of HTTP attempts started.
+        Number of requests started.
     requests_processing : int
-        Number of attempts currently in flight.
+        Number of requests currently in progress, including any waiting on a
+        rate limit.
     requests_successful : int
-        Number of attempts that returned a non-error response.
+        Number of requests that ended with a successful response.
     requests_failed : int
-        Number of attempts that raised a non-retryable error (for example
-        :class:`~discord_limits.errors.Forbidden` or a network error).
+        Number of requests that ended with an exception, including running
+        out of attempts (:class:`~discord_limits.errors.MaxAttemptsReached`).
+    retries : int
+        Number of extra attempts made after a 429 or a 5xx.
     rate_limits_hit : int
         Number of 429 responses received.
     """
@@ -83,6 +92,7 @@ class RequestMetrics:
         self.requests_processing: int = 0
         self.requests_successful: int = 0
         self.requests_failed: int = 0
+        self.retries: int = 0
         self.rate_limits_hit: int = 0
 
     def get_stats(self) -> Dict[str, int]:
@@ -92,13 +102,14 @@ class RequestMetrics:
         -------
         dict of str to int
             Keys ``"total"``, ``"processing"``, ``"successful"``,
-            ``"failed"`` and ``"rate_limits"``.
+            ``"failed"``, ``"retries"`` and ``"rate_limits"``.
         """
         return {
             "total": self.requests_total,
             "processing": self.requests_processing,
             "successful": self.requests_successful,
             "failed": self.requests_failed,
+            "retries": self.retries,
             "rate_limits": self.rate_limits_hit,
         }
 
@@ -286,14 +297,22 @@ class DiscordClient(Paths):
     async def _ensure_session(self) -> ClientSession:
         """Return the shared HTTP session, creating it if needed.
 
-        A new session is created on first use and whenever the previous one
-        has been closed.
+        A new session is created on first use. After :meth:`close` this
+        raises instead, so a closed client can't quietly open a session that
+        nothing will ever close.
 
         Returns
         -------
         aiohttp.ClientSession
             The open session.
+
+        Raises
+        ------
+        ClientClosed
+            If the client has been closed.
         """
+        if self._closed:
+            raise ClientClosed("This client has been closed. Create a new one.")
         if self._session is None or self._session.closed:
             self._session = ClientSession()
         return self._session
@@ -308,68 +327,31 @@ class DiscordClient(Paths):
         -------
         dict of str to int
             Keys ``"total"``, ``"processing"``, ``"successful"``,
-            ``"failed"`` and ``"rate_limits"``. See :class:`RequestMetrics`
-            for what each counts.
+            ``"failed"``, ``"retries"`` and ``"rate_limits"``. See
+            :class:`RequestMetrics` for what each counts.
         """
         return self.metrics.get_stats()
-
-    async def _register_bucket(
-        self, response: ClientResponse, bucket_path: str
-    ) -> None:
-        """Record the bucket for a path seen for the first time, then check the response.
-
-        The bucket hash comes from the ``X-RateLimit-Bucket`` header. If the
-        header is missing (some endpoints and Cloudflare responses don't send
-        one) the bucket path itself is used as the hash, so the path still
-        gets its own bucket.
-
-        The bucket is stored *before* :meth:`_check_response` runs so that a
-        429 (which raises from ``_check_response``) on the very first request
-        to a path still leaves the maps populated, and the retry finds the
-        bucket and its cooldown.
-
-        Parameters
-        ----------
-        response : aiohttp.ClientResponse
-            The response to the probe request.
-        bucket_path : str
-            The bucket path the request was made on.
-
-        Raises
-        ------
-        ResponseError
-            Via :meth:`_check_response`, if the response is a 4xx or 5xx.
-        """
-        bucket_hash = response.headers.get("X-RateLimit-Bucket") or bucket_path
-        # Several paths can share a bucket, so reuse the handler if another
-        # path has already discovered this hash.
-        bh = self.rate_limits.buckets.get(bucket_hash)
-        if bh is None:
-            bh = BucketHandler()
-            bh.bucket_hash = bucket_hash
-            self.rate_limits.buckets[bucket_hash] = bh
-        self.rate_limits.bucket_relations[bucket_path] = bucket_hash
-        await self._check_response(response, bh)
 
     async def _perform(
         self,
         method: str,
-        url: str,
-        bucket_path: str,
+        path: str,
+        metadata: Optional[str],
         json: Optional[JSONDict],
         params: Optional[RequestParams],
         request_headers: RequestHeaders,
     ) -> ClientResponse:
-        """Make a single HTTP attempt under the global and per-bucket limits.
+        """Make a single HTTP attempt under the bucket and global limits.
 
         Parameters
         ----------
         method : str
             The HTTP method.
-        url : str
-            The full request URL.
-        bucket_path : str
-            The bucket path key for this request.
+        path : str
+            The API path, e.g. ``"/channels/123/messages"``.
+        metadata : str or None
+            Extra text that separates otherwise identical requests into
+            different buckets.
         json : dict or None
             The JSON body, if any.
         params : dict or None
@@ -389,46 +371,32 @@ class DiscordClient(Paths):
         """
         session = self._session
         assert session is not None  # guaranteed by _ensure_session
+        url = self._base_url + path
 
-        # Every request counts towards the global limit, whatever its bucket.
-        async with self.rate_limits.global_limiter:
-            # Fast path: the bucket for this path is already known.
-            bucket_handler = self.rate_limits.get_bucket_from_path(bucket_path)
-            if bucket_handler is not None:
-                async with bucket_handler:
-                    response = await session.request(
-                        method, url, json=json, params=params, headers=request_headers
-                    )
-                await self._check_response(response, bucket_handler)
-                return response
+        # Looked up on every attempt: if the first attempt taught us the
+        # route's bucket hash, a retry should use the bucket under its real key.
+        bucket = self.rate_limits.get_bucket(method, path, metadata)
 
-            # Slow path: first request to this path. We don't know its bucket
-            # (and so its limits) yet. Serialise discovery so only one request
-            # probes the path while concurrent callers wait for the bucket
-            # hash to be learned.
-            async with self.rate_limits._get_path_lock(bucket_path):
-                # Re-check under the lock: another caller may have finished
-                # discovery while we were waiting for it.
-                bucket_handler = self.rate_limits.get_bucket_from_path(bucket_path)
-                if bucket_handler is not None:
-                    async with bucket_handler:
-                        response = await session.request(
-                            method,
-                            url,
-                            json=json,
-                            params=params,
-                            headers=request_headers,
-                        )
-                    await self._check_response(response, bucket_handler)
-                    return response
-
-                # Still unknown: we are the probe. Send without a bucket and
-                # register whatever bucket the response reports.
+        # The bucket first, then the global limit. Taking a global slot only
+        # once the bucket allows the request means waiting on a busy bucket
+        # doesn't use up the global allowance.
+        async with bucket:
+            if path.startswith("/interactions/"):
+                # Discord exempts interaction endpoints from the global limit.
                 response = await session.request(
                     method, url, json=json, params=params, headers=request_headers
                 )
-                await self._register_bucket(response, bucket_path)
-                return response
+            else:
+                # Wait out a global 429 pause, then take a global slot.
+                await self.rate_limits._wait_global()
+                async with self.rate_limits.global_limiter:
+                    response = await session.request(
+                        method, url, json=json, params=params, headers=request_headers
+                    )
+            # Checked inside the block so the bucket's limits are recorded
+            # before the next waiting request is let in.
+            await self._check_response(response, bucket, method, path, metadata)
+        return response
 
     async def _request(
         self,
@@ -440,12 +408,17 @@ class DiscordClient(Paths):
         params: Optional[RequestParams] = None,
         auth: bool = True,
         metadata: Optional[str] = None,
-        _attempts: int = 0,
     ) -> ClientResponse:
         """Send a request to the Discord API with rate limiting and retries.
 
         This is what every path method calls. It is internal; use the path
         namespaces (``client.channel`` and so on) instead.
+
+        A 429 is retried once its cooldown ends (the bucket, or for a global
+        429 the whole client, stays closed until then). A 5xx is retried with
+        exponential backoff, but only for methods that are safe to repeat:
+        a ``POST`` that failed with a 502 may still have been carried out by
+        Discord, and retrying it could, for example, send a message twice.
 
         Parameters
         ----------
@@ -466,10 +439,8 @@ class DiscordClient(Paths):
         auth : bool, optional
             Whether to send the ``Authorization`` header. Default ``True``.
         metadata : str or None, optional
-            Extra text appended to the bucket path, to give otherwise
-            identical requests separate buckets.
-        _attempts : int, optional
-            Number of attempts already made. Used by the retry recursion.
+            Extra text that puts otherwise identical requests in different
+            buckets.
 
         Returns
         -------
@@ -478,19 +449,19 @@ class DiscordClient(Paths):
 
         Raises
         ------
+        ClientClosed
+            If the client has been closed.
         MaxAttemptsReached
-            If the request was retried ``max_attempts`` times without success.
+            If every one of ``max_attempts`` attempts was rate limited or got
+            a server error. The last error is the ``__cause__``.
         InvalidParams
             If ``auth`` is true but no token is set.
-        NoResponse
-            If no response object was produced.
         ResponseError
-            For a non-retryable 4xx response (a subclass matching the status).
+            For a 4xx response other than 429, or a 5xx response to a
+            ``POST`` (a subclass matching the status).
         """
-        if _attempts >= self.max_attempts:
-            raise MaxAttemptsReached(
-                f"Exceeded {self.max_attempts} attempts for {method} {path}"
-            )
+        if self._closed:
+            raise ClientClosed("This client has been closed. Create a new one.")
 
         await self._ensure_session()
 
@@ -519,164 +490,120 @@ class DiscordClient(Paths):
             k: v for k, v in request_headers.items() if v is not None
         }
 
-        url = self._base_url + path
-        # The bucket path is the key used to find this request's bucket. It
-        # includes the method because Discord identifies a route by its method
-        # as well as its path.
-        bucket_path = (
-            f"{method}:{path}:{metadata}" if metadata else f"{method}:{path}"
-        )
-
         self.metrics.requests_total += 1
         self.metrics.requests_processing += 1
         try:
-            response = await self._perform(
-                method, url, bucket_path, json, params, request_headers
-            )
-        except TooManyRequests as e:
-            # 429: the bucket has already been closed for ``retry_after`` by
-            # ``_check_response``. Wait the same amount, then try again.
-            self.metrics.rate_limits_hit += 1
-            logger.warning(
-                "Rate limited on %s %s; retrying after %.2fs%s",
-                method,
-                path,
-                e.retry_after,
-                " (global)" if e.is_global else "",
-            )
-            await asyncio.sleep(e.retry_after)
-            return await self._request(
-                method,
-                path,
-                headers=headers,
-                json=json,
-                params=params,
-                auth=auth,
-                metadata=metadata,
-                _attempts=_attempts + 1,
-            )
-        except ServerError as e:
-            # 5xx: usually a transient Discord or Cloudflare problem. Back off
-            # exponentially (1s, 2s, 4s, ... capped at 30s) and retry.
-            backoff = min(2 ** _attempts, 30)
-            logger.warning(
-                "Server error %s on %s %s; retrying in %.1fs",
-                e.status,
-                method,
-                path,
-                backoff,
-            )
-            await asyncio.sleep(backoff)
-            return await self._request(
-                method,
-                path,
-                headers=headers,
-                json=json,
-                params=params,
-                auth=auth,
-                metadata=metadata,
-                _attempts=_attempts + 1,
-            )
+            last_error: Optional[Exception] = None
+            for attempt in range(self.max_attempts):
+                if attempt:
+                    self.metrics.retries += 1
+                try:
+                    response = await self._perform(
+                        method, path, metadata, json, params, request_headers
+                    )
+                except TooManyRequests as e:
+                    # The bucket (or, for a global 429, the whole client) was
+                    # closed for ``retry_after`` in _check_response, so the
+                    # next attempt waits at that gate. No extra sleep here.
+                    self.metrics.rate_limits_hit += 1
+                    logger.warning(
+                        "Rate limited on %s %s; retrying after %.2fs (scope: %s)",
+                        method,
+                        path,
+                        e.retry_after,
+                        "global" if e.is_global else (e.scope or "unknown"),
+                    )
+                    last_error = e
+                except ServerError as e:
+                    if method.upper() not in _RETRYABLE_METHODS:
+                        raise
+                    last_error = e
+                    if attempt + 1 < self.max_attempts:
+                        # Usually a short-lived Discord or Cloudflare problem.
+                        # Back off exponentially: 1s, 2s, 4s, ... up to 30s.
+                        backoff = min(2**attempt, 30)
+                        logger.warning(
+                            "Server error %s on %s %s; retrying in %.1fs",
+                            e.status,
+                            method,
+                            path,
+                            backoff,
+                        )
+                        await asyncio.sleep(backoff)
+                else:
+                    self.metrics.requests_successful += 1
+                    return response
+
+            raise MaxAttemptsReached(
+                f"Gave up on {method} {path} after {self.max_attempts} attempts"
+            ) from last_error
         except Exception:
-            # Anything else (4xx other than 429, network errors, ...) is not
-            # retried.
+            # Every way out other than success counts as a failure, including
+            # running out of attempts.
             self.metrics.requests_failed += 1
             raise
-        else:
-            if response is None:
-                self.metrics.requests_failed += 1
-                raise NoResponse("No response received")
-            self.metrics.requests_successful += 1
-            return response
         finally:
             self.metrics.requests_processing -= 1
 
-    async def _check_response(self, r: ClientResponse, bh: BucketHandler) -> None:
-        """Update a bucket from a response's headers and raise on error statuses.
+    async def _check_response(
+        self,
+        response: ClientResponse,
+        bucket: BucketHandler,
+        method: str,
+        path: str,
+        metadata: Optional[str],
+    ) -> None:
+        """Record a response's rate-limit headers and raise on error statuses.
 
         Parameters
         ----------
-        r : aiohttp.ClientResponse
+        response : aiohttp.ClientResponse
             The response to inspect.
-        bh : BucketHandler
-            The bucket the request was made against.
+        bucket : BucketHandler
+            The bucket the request was made on.
+        method, path, metadata
+            The request, used to record which bucket hash its route has.
 
         Raises
         ------
         ResponseError
             If the status is 400 or higher (a subclass matching the status).
-            For a 429 the bucket is also closed for the cooldown first.
+            For a 429 the bucket, or for a global 429 every request, is
+            paused for the cooldown first.
         """
-        headers = r.headers  # aiohttp CIMultiDict: case-insensitive lookups.
+        headers = response.headers  # aiohttp CIMultiDict: case-insensitive.
 
-        # Each header is parsed separately and ignored if malformed, so one
-        # bad value doesn't stop the others being recorded.
-        limit = headers.get("X-RateLimit-Limit")
-        if limit is not None:
-            try:
-                bh.limit = int(limit)
-            except ValueError:
-                pass
+        bucket._update(headers)
+        bucket_hash = headers.get("X-RateLimit-Bucket")
+        if bucket_hash:
+            self.rate_limits._learn_hash(method, path, metadata, bucket_hash, bucket)
 
-        remaining = headers.get("X-RateLimit-Remaining")
-        if remaining is not None:
-            try:
-                bh.remaining = int(remaining)
-            except ValueError:
-                pass
+        if response.status < 400:
+            return
 
-        reset = headers.get("X-RateLimit-Reset")
-        if reset is not None:
-            try:
-                # Unix timestamp in seconds (may be fractional).
-                bh.reset = datetime.datetime.fromtimestamp(
-                    float(reset), datetime.timezone.utc
-                )
-            except (ValueError, OSError, OverflowError):
-                pass
-
-        # If Discord reports a different bucket hash than the one stored (for
-        # example the bucket was keyed by its path because the first response
-        # had no bucket header), re-key the bucket and every path pointing at
-        # it.
-        bucket = headers.get("X-RateLimit-Bucket")
-        if bucket is not None and bucket != bh.bucket_hash:
-            old_hash = bh.bucket_hash
-            bh.bucket_hash = bucket
-            if old_hash:
-                self.rate_limits._update_bucket_relations(old_hash, bucket)
-
-        # Parse the body only if it claims to be JSON. Error responses carry
-        # the error code/message here, and 429s carry ``retry_after``.
+        # Error bodies carry Discord's error code and message, and a 429's
+        # carries ``retry_after``. Only parse it if it claims to be JSON.
         try:
-            response_data = (
-                await r.json() if r.content_type == "application/json" else {}
+            body = (
+                await response.json()
+                if response.content_type == "application/json"
+                else {}
             )
         except (ContentTypeError, ValueError):
-            response_data = {}
+            body = {}
 
-        if r.status == 429:
-            # Work out the cooldown: the body's ``retry_after`` (float
-            # seconds) is the most accurate, then ``X-RateLimit-Reset-After``,
-            # then the standard ``Retry-After`` header.
-            retry_after = None
-            if isinstance(response_data, dict):
-                retry_after = response_data.get("retry_after")
-            if retry_after is None:
-                retry_after = headers.get("X-RateLimit-Reset-After") or headers.get(
-                    "Retry-After"
-                )
-            try:
-                bh.retry_after = float(retry_after) if retry_after is not None else 0.0
-            except (TypeError, ValueError):
-                bh.retry_after = 0.0
-            # Close the bucket for the cooldown so other requests on it wait
-            # instead of also getting a 429.
-            bh._lock_for(bh.retry_after or 0.0)
-
-        _ErrorHandler.raise_for_status(
-            status=r.status, headers=headers, response=response_data
-        )
+        try:
+            _ErrorHandler.raise_for_status(
+                status=response.status, headers=headers, response=body
+            )
+        except TooManyRequests as e:
+            # Pause before re-raising, so no other request gets in first.
+            if e.is_global:
+                # The global limit covers every route, so stop everything.
+                self.rate_limits._lock_global(e.retry_after)
+            else:
+                bucket._lock_for(e.retry_after)
+            raise
 
     def set_new_token(
         self, token: Optional[str], token_type: TokenType = "bot"
@@ -706,6 +633,11 @@ class DiscordClient(Paths):
         -------
         DiscordClient
             This client.
+
+        Raises
+        ------
+        ClientClosed
+            If the client has already been closed.
         """
         await self._ensure_session()
         return self
@@ -725,12 +657,16 @@ class DiscordClient(Paths):
         await self.close()
 
     async def close(self):
-        """Close the underlying HTTP session.
+        """Close the client and its HTTP session.
 
-        Safe to call more than once; later calls do nothing.
+        Safe to call more than once; later calls do nothing. A closed client
+        can't be used again: requests raise
+        :class:`~discord_limits.errors.ClientClosed`.
         """
         if self._closed:
             return
         self._closed = True
+        # Stop the timers that re-open buckets after a 429.
+        self.rate_limits._close()
         if self._session is not None and not self._session.closed:
             await self._session.close()

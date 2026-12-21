@@ -68,7 +68,6 @@ def capture_client():
         params=None,
         auth=True,
         metadata=None,
-        _attempts=0,
     ):
         calls.append(
             {

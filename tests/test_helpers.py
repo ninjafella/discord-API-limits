@@ -53,4 +53,4 @@ def test_bulk_delete_reports_offending_id():
     offending = _snowflake_for(old_dt)
     with pytest.raises(OldMessageID) as exc_info:
         helpers.check_bulk_delete_ids([offending])
-    assert exc_info.value.message == offending
+    assert exc_info.value.message_id == offending
