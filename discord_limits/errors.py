@@ -44,6 +44,7 @@ __all__ = [
     "NotFound",
     "TooManyRequests",
     "OldMessageID",
+    "GatewayClosed",
 ]
 
 
@@ -432,3 +433,32 @@ class _ErrorHandler:
             if error_class is None:
                 error_class = ServerError if status >= 500 else UnknownError
             raise error_class(context)
+
+
+class GatewayClosed(Exception):
+    """Raised when Discord closes the gateway connection for good.
+
+    Most disconnects are handled for you by reconnecting and resuming. This
+    is only raised for close codes where trying again can't help, such as an
+    invalid token (4004) or asking for privileged intents the bot hasn't
+    been given (4014).
+
+    Parameters
+    ----------
+    code : int
+        The WebSocket close code.
+    reason : str
+        What the code means.
+
+    Attributes
+    ----------
+    code : int
+        The WebSocket close code.
+    reason : str
+        What the code means.
+    """
+
+    def __init__(self, code: int, reason: str) -> None:
+        self.code = code
+        self.reason = reason
+        super().__init__(f"Gateway closed with code {code}: {reason}")

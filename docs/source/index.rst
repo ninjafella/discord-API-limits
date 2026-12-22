@@ -17,6 +17,7 @@ temporary server errors are retried with a back-off.
    Models<models.rst>
    Files and images<files.rst>
    Intents and permissions<permissions.rst>
+   Gateway<gateway.rst>
    Errors<errors.rst>
    Helpers<helpers.rst>
 

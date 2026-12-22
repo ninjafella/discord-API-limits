@@ -217,3 +217,22 @@ Gateway
 .. autoclass:: GatewayBot
 
 .. autoclass:: SessionStartLimit
+
+Gateway events
+--------------
+
+.. autoclass:: Ready
+
+.. autoclass:: UnavailableGuild
+
+.. autoclass:: MessageDelete
+
+.. autoclass:: MessageDeleteBulk
+
+.. autoclass:: GuildMemberRemove
+
+.. autoclass:: GuildBan
+
+.. autoclass:: GuildRoleEvent
+
+.. autoclass:: GuildRoleDelete

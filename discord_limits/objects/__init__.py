@@ -74,6 +74,16 @@ from .scheduled_event import ScheduledEvent, ScheduledEventUser, StageInstance
 from .invite import Invite
 from .audit_log import AuditLog, AuditLogChange, AuditLogEntry
 from .gateway import GatewayBot, SessionStartLimit
+from .events import (
+    GuildBan,
+    GuildMemberRemove,
+    GuildRoleDelete,
+    GuildRoleEvent,
+    MessageDelete,
+    MessageDeleteBulk,
+    Ready,
+    UnavailableGuild,
+)
 
 __all__ = [
     "Application",
@@ -105,7 +115,11 @@ __all__ = [
     "GatewayBot",
     "Guild",
     "GuildApplicationCommandPermissions",
+    "GuildBan",
+    "GuildMemberRemove",
     "GuildPreview",
+    "GuildRoleDelete",
+    "GuildRoleEvent",
     "GuildTemplate",
     "GuildWidget",
     "GuildWidgetSettings",
@@ -118,6 +132,8 @@ __all__ = [
     "Invite",
     "Member",
     "Message",
+    "MessageDelete",
+    "MessageDeleteBulk",
     "MessagePin",
     "MessagePins",
     "MessageReactionAdd",
@@ -128,6 +144,7 @@ __all__ = [
     "ModelError",
     "PermissionOverwrite",
     "Reaction",
+    "Ready",
     "ResolvedData",
     "Role",
     "ScheduledEvent",
@@ -140,6 +157,7 @@ __all__ = [
     "ThreadList",
     "ThreadMember",
     "ThreadMetadata",
+    "UnavailableGuild",
     "User",
     "VanityURL",
     "VoiceRegion",
