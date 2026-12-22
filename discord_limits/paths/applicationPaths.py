@@ -1,13 +1,13 @@
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
-from aiohttp import ClientResponse
+from discord_limits.objects import ApplicationCommand, GuildApplicationCommandPermissions
 
 if TYPE_CHECKING:
     from discord_limits import DiscordClient
 
 
 class ApplicationPaths:
-    """
+    """Endpoints for application (slash, user and message) commands and their permissions.
     Parameters
     ----------
     client : discord_limits.DiscordClient
@@ -21,7 +21,7 @@ class ApplicationPaths:
 
     async def get_global_application_commands(
         self, application_id: int, with_localisations: bool = False
-    ) -> ClientResponse:
+    ) -> List[ApplicationCommand]:
         """Fetch all of the global commands for an application.
 
         Parameters
@@ -33,38 +33,48 @@ class ApplicationPaths:
 
         Returns
         -------
-        ClientResponse
-            A list of application command objects.
+        List[ApplicationCommand]
+            The application's global commands.
         """
         path = f"/applications/{application_id}/commands"
-        params = {}
+        params: Dict[str, Any] = {}
         if with_localisations:
             params["with_localizations"] = with_localisations
-        return await self._client._request("GET", path, params=params)
+        return await self._client._request(
+            "GET", path, params=params, model=ApplicationCommand, many=True
+        )
 
     async def create_global_application_command(
-        self, application_id: int, payload: dict
-    ) -> ClientResponse:
+        self, application_id: int, payload: Dict[str, Any]
+    ) -> ApplicationCommand:
         """Create a global command.
 
         Parameters
         ----------
         application_id : int
             The application ID.
-        payload : dict
-            The params to create the command with.
+        payload : Dict[str, Any]
+            The command as JSON: ``name`` is required; see Discord's
+            application command docs for the other fields. If a command with
+            the same name already exists it is overwritten.
+            ``dm_permission`` is deprecated (use ``contexts``) and
+            ``default_permission`` is deprecated (use
+            ``default_member_permissions``).
 
         Returns
         -------
-        ClientResponse
-            An application command object.
+        ApplicationCommand
+            The new command, or the existing one it overwrote if a command
+            with that name already existed.
         """
         path = f"/applications/{application_id}/commands"
-        return await self._client._request("POST", path, json=payload)
+        return await self._client._request(
+            "POST", path, json=payload, model=ApplicationCommand
+        )
 
     async def get_global_application_command(
         self, application_id: int, command_id: int
-    ) -> ClientResponse:
+    ) -> ApplicationCommand:
         """Get a global command.
 
         Parameters
@@ -76,15 +86,15 @@ class ApplicationPaths:
 
         Returns
         -------
-        ClientResponse
-            An application command object.
+        ApplicationCommand
+            The command.
         """
         path = f"/applications/{application_id}/commands/{command_id}"
-        return await self._client._request("GET", path)
+        return await self._client._request("GET", path, model=ApplicationCommand)
 
     async def edit_global_application_command(
-        self, application_id: int, command_id: int, payload: dict
-    ) -> ClientResponse:
+        self, application_id: int, command_id: int, payload: Dict[str, Any]
+    ) -> ApplicationCommand:
         """Edit a global command.
 
         Parameters
@@ -93,13 +103,16 @@ class ApplicationPaths:
             The application ID.
         command_id : int
             The command ID.
-        payload : dict
-            The params to edit the command with.
+        payload : Dict[str, Any]
+            The fields to change. Keys Discord doesn't accept here are dropped.
+            ``dm_permission`` is deprecated (use ``contexts``) and
+            ``default_permission`` is deprecated (use
+            ``default_member_permissions``).
 
         Returns
         -------
-        ClientResponse
-            An application command object.
+        ApplicationCommand
+            The updated command.
         """
         path = f"/applications/{application_id}/commands/{command_id}"
         valid_keys = (
@@ -116,11 +129,13 @@ class ApplicationPaths:
             "integration_types",
         )
         payload = {k: v for k, v in payload.items() if k in valid_keys}
-        return await self._client._request("PATCH", path, json=payload)
+        return await self._client._request(
+            "PATCH", path, json=payload, model=ApplicationCommand
+        )
 
     async def delete_global_application_command(
         self, application_id: int, command_id: int
-    ) -> ClientResponse:
+    ) -> None:
         """Delete a global command.
 
         Parameters
@@ -129,40 +144,39 @@ class ApplicationPaths:
             The application ID.
         command_id : int
             The command ID.
-
-        Returns
-        -------
-        ClientResponse
-            The response from Discord.
         """
         path = f"/applications/{application_id}/commands/{command_id}"
-        return await self._client._request("DELETE", path)
+        await self._client._request("DELETE", path)
 
     async def bulk_overwrite_global_application_commands(
-        self, application_id: int, payload: dict
-    ) -> ClientResponse:
-        """Bulk edit global commands.
+        self, application_id: int, payload: List[Dict[str, Any]]
+    ) -> List[ApplicationCommand]:
+        """Replace all of an application's global commands at once.
 
         Parameters
         ----------
         application_id : int
             The application ID.
-        payload : dict
-            The params to edit the commands with.
+        payload : List[Dict[str, Any]]
+            Every command the application should have, as JSON. Commands not
+            in the list are deleted, and new ones count towards the daily
+            command creation limit.
 
         Returns
         -------
-        ClientResponse
-            A list of application command objects.
+        List[ApplicationCommand]
+            The application's global commands after the overwrite.
         """
         path = f"/applications/{application_id}/commands"
-        return await self._client._request("PUT", path, json=payload)
+        return await self._client._request(
+            "PUT", path, json=payload, model=ApplicationCommand, many=True
+        )
 
     # Application commands (guild)
 
     async def get_guild_application_commands(
         self, application_id: int, guild_id: int, with_localisations: bool = False
-    ) -> ClientResponse:
+    ) -> List[ApplicationCommand]:
         """Fetch all of the guild commands for an application.
 
         Parameters
@@ -176,18 +190,20 @@ class ApplicationPaths:
 
         Returns
         -------
-        ClientResponse
-            A list of application command objects.
+        List[ApplicationCommand]
+            The application's commands in that guild.
         """
         path = f"/applications/{application_id}/guilds/{guild_id}/commands"
-        params = {}
+        params: Dict[str, Any] = {}
         if with_localisations:
             params["with_localizations"] = with_localisations
-        return await self._client._request("GET", path, params=params)
+        return await self._client._request(
+            "GET", path, params=params, model=ApplicationCommand, many=True
+        )
 
     async def create_guild_application_command(
-        self, application_id: int, guild_id: int, payload: dict
-    ) -> ClientResponse:
+        self, application_id: int, guild_id: int, payload: Dict[str, Any]
+    ) -> ApplicationCommand:
         """Create a guild command.
 
         Parameters
@@ -196,20 +212,28 @@ class ApplicationPaths:
             The application ID.
         guild_id : int
             The guild ID.
-        payload : dict
-            The params to create the command with.
+        payload : Dict[str, Any]
+            The command as JSON: ``name`` is required; see Discord's
+            application command docs for the other fields. If a command with
+            the same name already exists it is overwritten.
+            ``dm_permission`` is deprecated (use ``contexts``) and
+            ``default_permission`` is deprecated (use
+            ``default_member_permissions``).
 
         Returns
         -------
-        ClientResponse
-            An application command object.
+        ApplicationCommand
+            The new command, or the existing one it overwrote if a command
+            with that name already existed.
         """
         path = f"/applications/{application_id}/guilds/{guild_id}/commands"
-        return await self._client._request("POST", path, json=payload)
+        return await self._client._request(
+            "POST", path, json=payload, model=ApplicationCommand
+        )
 
     async def get_guild_application_command(
         self, application_id: int, guild_id: int, command_id: int
-    ) -> ClientResponse:
+    ) -> ApplicationCommand:
         """Get a guild command.
 
         Parameters
@@ -223,15 +247,15 @@ class ApplicationPaths:
 
         Returns
         -------
-        ClientResponse
-            An application command object.
+        ApplicationCommand
+            The command.
         """
         path = f"/applications/{application_id}/guilds/{guild_id}/commands/{command_id}"
-        return await self._client._request("GET", path)
+        return await self._client._request("GET", path, model=ApplicationCommand)
 
     async def edit_guild_application_command(
-        self, application_id: int, guild_id: int, command_id: int, payload: dict
-    ) -> ClientResponse:
+        self, application_id: int, guild_id: int, command_id: int, payload: Dict[str, Any]
+    ) -> ApplicationCommand:
         """Edit a guild command.
 
         Parameters
@@ -242,13 +266,16 @@ class ApplicationPaths:
             The guild ID.
         command_id : int
             The command ID.
-        payload : dict
-            The params to edit the command with.
+        payload : Dict[str, Any]
+            The fields to change. Keys Discord doesn't accept here are dropped.
+            ``dm_permission`` is deprecated (use ``contexts``) and
+            ``default_permission`` is deprecated (use
+            ``default_member_permissions``).
 
         Returns
         -------
-        ClientResponse
-            An application command object.
+        ApplicationCommand
+            The updated command.
         """
         path = f"/applications/{application_id}/guilds/{guild_id}/commands/{command_id}"
         valid_keys = (
@@ -265,11 +292,13 @@ class ApplicationPaths:
             "integration_types",
         )
         payload = {k: v for k, v in payload.items() if k in valid_keys}
-        return await self._client._request("PATCH", path, json=payload)
+        return await self._client._request(
+            "PATCH", path, json=payload, model=ApplicationCommand
+        )
 
     async def delete_guild_application_command(
         self, application_id: int, guild_id: int, command_id: int
-    ) -> ClientResponse:
+    ) -> None:
         """Delete a guild command.
 
         Parameters
@@ -280,19 +309,14 @@ class ApplicationPaths:
             The guild ID.
         command_id : int
             The command ID.
-
-        Returns
-        -------
-        ClientResponse
-            The response from Discord.
         """
         path = f"/applications/{application_id}/guilds/{guild_id}/commands/{command_id}"
-        return await self._client._request("DELETE", path)
+        await self._client._request("DELETE", path)
 
     async def bulk_overwrite_guild_application_commands(
-        self, application_id: int, guild_id: int, payload: dict
-    ) -> ClientResponse:
-        """Bulk overwrite guild commands.
+        self, application_id: int, guild_id: int, payload: List[Dict[str, Any]]
+    ) -> List[ApplicationCommand]:
+        """Replace all of an application's commands in a guild at once.
 
         Parameters
         ----------
@@ -300,20 +324,23 @@ class ApplicationPaths:
             The application ID.
         guild_id : int
             The guild ID.
-        payload : dict
-            The params to overwrite the commands with.
+        payload : List[Dict[str, Any]]
+            Every command the application should have in this guild, as JSON.
+            Commands not in the list are deleted.
 
         Returns
         -------
-        ClientResponse
-            A list of application command objects.
+        List[ApplicationCommand]
+            The application's commands in that guild after the overwrite.
         """
         path = f"/applications/{application_id}/guilds/{guild_id}/commands"
-        return await self._client._request("PUT", path, json=payload)
+        return await self._client._request(
+            "PUT", path, json=payload, model=ApplicationCommand, many=True
+        )
 
     async def get_guild_application_command_permissions(
         self, application_id: int, guild_id: int
-    ) -> ClientResponse:
+    ) -> List[GuildApplicationCommandPermissions]:
         """Fetch all of the guild application command permissions for an application.
 
         Parameters
@@ -325,38 +352,18 @@ class ApplicationPaths:
 
         Returns
         -------
-        ClientResponse
-            A list of guild application command permissions objects.
+        List[GuildApplicationCommandPermissions]
+            The permissions of every command in the guild that has any set.
         """
         path = f"/applications/{application_id}/guilds/{guild_id}/commands/permissions"
-        return await self._client._request("GET", path)
+        return await self._client._request(
+            "GET", path, model=GuildApplicationCommandPermissions, many=True
+        )
 
     async def get_application_command_permissions(
         self, application_id: int, guild_id: int, command_id: int
-    ) -> ClientResponse:
+    ) -> GuildApplicationCommandPermissions:
         """Get permissions for a specific command for your application in a guild.
-
-        Parameters
-        ----------
-        application_id : int
-            _description_
-        guild_id : int
-            _description_
-        command_id : int
-            _description_
-
-        Returns
-        -------
-        ClientResponse
-            A guild application command permissions object.
-        """
-        path = f"/applications/{application_id}/guilds/{guild_id}/commands/{command_id}/permissions"
-        return await self._client._request("GET", path)
-
-    async def edit_application_command_permissions(
-        self, application_id: int, guild_id: int, command_id: int, payload: dict
-    ) -> ClientResponse:
-        """Edit a guild application command permissions.
 
         Parameters
         ----------
@@ -366,13 +373,63 @@ class ApplicationPaths:
             The guild ID.
         command_id : int
             The command ID.
-        payload : dict
-            The params to edit the command permissions with.
 
         Returns
         -------
-        ClientResponse
-            A guild application command permissions object.
+        GuildApplicationCommandPermissions
+            The command's permissions in that guild.
         """
         path = f"/applications/{application_id}/guilds/{guild_id}/commands/{command_id}/permissions"
-        return await self._client._request("PUT", path, json=payload)
+        return await self._client._request(
+            "GET", path, model=GuildApplicationCommandPermissions
+        )
+
+    async def edit_application_command_permissions(
+        self,
+        application_id: int,
+        guild_id: int,
+        command_id: int,
+        payload: Dict[str, Any],
+        *,
+        bearer_token: Optional[str] = None,
+    ) -> GuildApplicationCommandPermissions:
+        """Overwrite a command's permissions in a guild.
+
+        Discord only accepts this with an OAuth2 bearer token that has the
+        ``applications.commands.permissions.update`` scope, issued to a user
+        who can manage the guild and its roles and can run the command. A bot
+        token is refused, so pass ``bearer_token``.
+
+        Parameters
+        ----------
+        application_id : int
+            The application ID.
+        guild_id : int
+            The guild ID.
+        command_id : int
+            The command ID.
+        payload : Dict[str, Any]
+            ``{"permissions": [...]}``: up to 100 permission overwrites. They
+            replace all the command's existing overwrites in the guild.
+        bearer_token : str, optional
+            The OAuth2 access token to send. None sends the bot token, which
+            Discord will refuse, by default None
+
+        Returns
+        -------
+        GuildApplicationCommandPermissions
+            The command's permissions after the change.
+        """
+        path = f"/applications/{application_id}/guilds/{guild_id}/commands/{command_id}/permissions"
+        if bearer_token is None:
+            return await self._client._request(
+                "PUT", path, json=payload, model=GuildApplicationCommandPermissions
+            )
+        return await self._client._request(
+            "PUT",
+            path,
+            json=payload,
+            headers={"Authorization": f"Bearer {bearer_token}"},
+            auth=False,  # the bearer token replaces the bot token
+            model=GuildApplicationCommandPermissions,
+        )

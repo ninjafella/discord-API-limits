@@ -385,3 +385,151 @@ def test_embed_from_dict():
     )
     assert embed.colour == 5
     assert embed.fields[0].value == "b"
+
+
+# --- Models added for the 3.0 return types -------------------------------
+
+from discord_limits.objects import (  # noqa: E402
+    ApplicationCommand,
+    AuditLog,
+    GatewayBot,
+    InteractionCallbackResponse,
+    Invite,
+    MessagePins,
+    StickerPack,
+    ThreadList,
+    VanityURL,
+)
+
+SMALL_MESSAGE = {
+    "id": "1",
+    "channel_id": "2",
+    "author": USER,
+    "content": "hi",
+    "timestamp": "2026-12-22T18:00:00+00:00",
+}
+
+
+def test_audit_log_links_entries_to_users():
+    log = AuditLog.from_dict(
+        {
+            "audit_log_entries": [
+                {
+                    "id": "10",
+                    "action_type": 20,
+                    "user_id": USER["id"],
+                    "target_id": "99",
+                    "changes": [{"key": "nick", "old_value": "a", "new_value": "b"}],
+                    "reason": "rude",
+                }
+            ],
+            "users": [USER],
+        }
+    )
+    entry = log.audit_log_entries[0]
+    assert entry.target_id == 99
+    assert entry.changes[0].new_value == "b"
+    assert log.get_user(entry.user_id).username == "nelly"
+    assert log.get_user(1) is None
+
+
+def test_application_command_options_nest_and_mention():
+    cmd = ApplicationCommand.from_dict(
+        {
+            "id": "5",
+            "application_id": "6",
+            "name": "config",
+            "default_member_permissions": "8",
+            "options": [
+                {
+                    "type": 1,
+                    "name": "set",
+                    "description": "Set a value",
+                    "options": [
+                        {
+                            "type": 3,
+                            "name": "key",
+                            "description": "Which setting",
+                            "choices": [{"name": "Prefix", "value": "prefix"}],
+                        }
+                    ],
+                }
+            ],
+        }
+    )
+    assert cmd.default_member_permissions == 8  # bitset string -> int
+    assert cmd.options[0].options[0].choices[0].value == "prefix"
+    assert cmd.mention == "</config:5>"
+
+
+def test_message_pins_page():
+    pins = MessagePins.from_dict(
+        {
+            "items": [{"pinned_at": "2026-12-22T18:05:00+00:00", "message": SMALL_MESSAGE}],
+            "has_more": True,
+        }
+    )
+    assert pins.has_more is True
+    assert isinstance(pins.items[0].pinned_at, datetime.datetime)
+    assert pins.items[0].message.content == "hi"
+
+
+def test_invite_url_and_nested_guild():
+    invite = Invite.from_dict(
+        {"code": "abc123", "guild": {"id": "7", "name": "Googly"}, "uses": 3}
+    )
+    assert invite.url == "https://discord.gg/abc123"
+    assert invite.guild.name == "Googly"
+    assert invite.uses == 3
+
+
+def test_vanity_url_without_code():
+    assert VanityURL.from_dict({"code": None, "uses": 0}).code is None
+
+
+def test_thread_list_parses_threads_and_members():
+    threads = ThreadList.from_dict(
+        {
+            "threads": [{"id": "3", "type": 11, "name": "t"}],
+            "members": [{"id": "3", "user_id": "4", "flags": 1}],
+            "has_more": False,
+        }
+    )
+    assert threads.threads[0].is_thread
+    assert threads.members[0].user_id == 4
+
+
+def test_interaction_callback_response_message():
+    resp = InteractionCallbackResponse.from_dict(
+        {
+            "interaction": {"id": "1", "type": 2},
+            "resource": {"type": 4, "message": SMALL_MESSAGE},
+        }
+    )
+    assert resp.message.id == 1
+    assert InteractionCallbackResponse.from_dict({"interaction": {}}).message is None
+
+
+def test_gateway_bot_and_sticker_pack():
+    gw = GatewayBot.from_dict(
+        {
+            "url": "wss://gateway.discord.gg",
+            "shards": 2,
+            "session_start_limit": {
+                "total": 1000,
+                "remaining": 999,
+                "reset_after": 14400000,
+                "max_concurrency": 1,
+            },
+        }
+    )
+    assert gw.session_start_limit.remaining == 999
+    pack = StickerPack.from_dict(
+        {
+            "id": "1",
+            "name": "Wumpus",
+            "sku_id": "2",
+            "stickers": [{"id": "3", "name": "wave", "type": 1, "format_type": 1}],
+        }
+    )
+    assert pack.stickers[0].name == "wave"

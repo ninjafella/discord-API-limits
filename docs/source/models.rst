@@ -6,9 +6,15 @@ Models
 Discord's JSON objects as typed dataclasses, so your editor can autocomplete
 their fields and type checkers can catch mistakes.
 
-Build a model from a payload with :meth:`Model.from_dict` (or
-:meth:`Model.from_list` for an array), and turn it back into JSON with
-:meth:`Model.to_dict`:
+Every endpoint method returns these for you. For example
+``await client.channel.get_message(channel_id, message_id)`` returns a
+:class:`Message`, and ``await client.guild.get_roles(guild_id)`` returns a
+``list`` of :class:`Role`. Methods for endpoints that answer with no content,
+such as deleting a message, return ``None``.
+
+To build a model yourself, for example from a gateway event, use
+:meth:`Model.from_dict` (or :meth:`Model.from_list` for an array), and turn
+a model back into JSON with :meth:`Model.to_dict`:
 
 .. code:: py
 
@@ -49,12 +55,58 @@ Users and members
 
 .. autoclass:: Member
 
+.. autoclass:: Connection
+
 Servers
 -------
 
 .. autoclass:: Guild
 
 .. autoclass:: Role
+
+.. autoclass:: Ban
+
+.. autoclass:: BulkBan
+
+.. autoclass:: GuildPreview
+
+.. autoclass:: GuildWidget
+
+.. autoclass:: GuildWidgetSettings
+
+.. autoclass:: WelcomeScreen
+
+.. autoclass:: WelcomeScreenChannel
+
+.. autoclass:: GuildTemplate
+
+.. autoclass:: Integration
+
+.. autoclass:: VanityURL
+
+.. autoclass:: VoiceRegion
+
+Audit logs and AutoMod
+----------------------
+
+.. autoclass:: AuditLog
+
+.. autoclass:: AuditLogEntry
+
+.. autoclass:: AuditLogChange
+
+.. autoclass:: AutoModerationRule
+
+.. autoclass:: AutoModerationAction
+
+Events and stages
+-----------------
+
+.. autoclass:: ScheduledEvent
+
+.. autoclass:: ScheduledEventUser
+
+.. autoclass:: StageInstance
 
 Channels
 --------
@@ -70,7 +122,15 @@ Channels
 
 .. autoclass:: ThreadMember
 
+.. autoclass:: ThreadList
+
 .. autoclass:: ForumTag
+
+.. autoclass:: Invite
+
+.. autoclass:: Webhook
+
+.. autoclass:: FollowedChannel
 
 Messages
 --------
@@ -85,6 +145,10 @@ Messages
 .. autoclass:: Reaction
 
 .. autoclass:: MessageReference
+
+.. autoclass:: MessagePins
+
+.. autoclass:: MessagePin
 
 Embeds
 ------
@@ -101,10 +165,14 @@ Embeds
 
 .. autoclass:: EmbedProvider
 
-Emojis and reactions
---------------------
+Emojis, stickers and reactions
+------------------------------
 
 .. autoclass:: Emoji
+
+.. autoclass:: Sticker
+
+.. autoclass:: StickerPack
 
 .. autoclass:: MessageReactionAdd
 
@@ -123,3 +191,29 @@ Interactions
 .. autoclass:: InteractionDataOption
 
 .. autoclass:: ResolvedData
+
+.. autoclass:: InteractionCallbackResponse
+
+Applications and commands
+-------------------------
+
+.. autoclass:: Application
+
+.. autoclass:: AuthorizationInformation
+
+.. autoclass:: ApplicationCommand
+
+.. autoclass:: ApplicationCommandOption
+
+.. autoclass:: ApplicationCommandOptionChoice
+
+.. autoclass:: GuildApplicationCommandPermissions
+
+.. autoclass:: ApplicationCommandPermission
+
+Gateway
+-------
+
+.. autoclass:: GatewayBot
+
+.. autoclass:: SessionStartLimit

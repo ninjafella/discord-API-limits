@@ -18,7 +18,13 @@ import asyncio
 async def main():
     # Use `async with` so the underlying session is closed cleanly.
     async with discord_limits.DiscordClient("YOUR_TOKEN", "bot") as client:
-        await client.channel.create_message(CHANNEL_ID, "Hello World!")
+        # Methods return typed dataclass models, so your editor can
+        # autocomplete their fields.
+        message = await client.channel.create_message(CHANNEL_ID, "Hello World!")
+        print(message.id, message.author.display_name)
+
+        roles = await client.guild.get_roles(GUILD_ID)  # list[Role]
+        print([role.name for role in roles])
 
 asyncio.run(main())
 

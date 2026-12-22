@@ -13,8 +13,9 @@ from .user import User
 if TYPE_CHECKING:
     # Only imported for type checkers: guild.py imports this module, so a
     # runtime import here would be circular. At runtime the parser finds
-    # Member through the model registry instead.
+    # Member (and Message) through the model registry instead.
     from .guild import Member
+    from .message import Message
 
 __all__ = [
     "Channel",
@@ -265,6 +266,9 @@ class Channel(Model):
         Default sort order of forum posts.
     default_forum_layout : int or None
         Default layout of a forum channel.
+    message : Message or None
+        The first message of a thread just started in a forum or media
+        channel. Only sent in the response to starting that thread.
     """
 
     id: Snowflake
@@ -302,6 +306,7 @@ class Channel(Model):
     default_thread_rate_limit_per_user: int | None = None
     default_sort_order: int | None = None
     default_forum_layout: int | None = None
+    message: Message | None = None
 
     @property
     def mention(self) -> str:

@@ -34,7 +34,9 @@ Basic usage
 
 Use the client with ``async with`` so its connection is closed afterwards.
 API methods are grouped by the part of Discord they belong to, such as
-``client.channel`` and ``client.guild``.
+``client.channel`` and ``client.guild``. They return :doc:`models <models>`
+(typed dataclasses) rather than raw JSON, or ``None`` when Discord sends no
+content back.
 
 .. code:: py
 
@@ -46,7 +48,15 @@ API methods are grouped by the part of Discord they belong to, such as
 
    async def main():
        async with discord_limits.DiscordClient(os.environ["TOKEN"]) as client:
-           await client.channel.create_message(123456789012345678, content="Hello World!")
+           # Every method returns a typed model, so your editor can
+           # autocomplete its fields.
+           message = await client.channel.create_message(
+               123456789012345678, content="Hello World!"
+           )
+           print(message.id, message.author.display_name)
+
+           roles = await client.guild.get_roles(234567890123456789)  # list[Role]
+           print([role.name for role in roles])
 
 
    asyncio.run(main())

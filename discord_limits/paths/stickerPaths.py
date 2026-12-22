@@ -1,13 +1,14 @@
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
-from aiohttp import ClientResponse
+from discord_limits.objects import Sticker, StickerPack
 
 if TYPE_CHECKING:
     from discord_limits import DiscordClient
 
 
 class StickerPaths:
-    """
+    """Endpoints for stickers: Discord's own sticker packs and a guild's stickers.
+
     Parameters
     ----------
     client : discord_limits.DiscordClient
@@ -17,7 +18,7 @@ class StickerPaths:
     def __init__(self, client: "DiscordClient"):
         self._client = client
 
-    async def get_sticker(self, sticker_id: int) -> ClientResponse:
+    async def get_sticker(self, sticker_id: int) -> Sticker:
         """Get a sticker.
 
         Parameters
@@ -27,24 +28,43 @@ class StickerPaths:
 
         Returns
         -------
-        ClientResponse
-            A sticker object.
+        Sticker
+            The sticker.
         """
         path = f"/stickers/{sticker_id}"
-        return await self._client._request("GET", path)
+        return await self._client._request("GET", path, model=Sticker)
 
-    async def list_nitro_sticker_packs(self) -> ClientResponse:
-        """List all nitro sticker packs.
+    async def list_nitro_sticker_packs(self) -> List[StickerPack]:
+        """List the sticker packs Discord provides.
 
         Returns
         -------
-        ClientResponse
-            A list of sticker pack objects.
+        List[StickerPack]
+            Every available sticker pack.
         """
         path = "/sticker-packs"
-        return await self._client._request("GET", path)
+        # Discord wraps the list: {"sticker_packs": [...]}. Unwrap it so the
+        # caller gets the packs directly.
+        data = await self._client._request("GET", path)
+        return [StickerPack.from_dict(pack) for pack in data["sticker_packs"]]
 
-    async def list_guild_stickers(self, guild_id: int) -> ClientResponse:
+    async def get_sticker_pack(self, pack_id: int) -> StickerPack:
+        """Get one of the sticker packs Discord provides.
+
+        Parameters
+        ----------
+        pack_id : int
+            The ID of the sticker pack to get.
+
+        Returns
+        -------
+        StickerPack
+            The sticker pack.
+        """
+        path = f"/sticker-packs/{pack_id}"
+        return await self._client._request("GET", path, model=StickerPack)
+
+    async def list_guild_stickers(self, guild_id: int) -> List[Sticker]:
         """List all stickers in a guild.
 
         Parameters
@@ -54,29 +74,33 @@ class StickerPaths:
 
         Returns
         -------
-        ClientResponse
-            A list of sticker objects.
+        List[Sticker]
+            The guild's stickers. ``user`` is only filled in if the bot has the
+            ``CREATE_GUILD_EXPRESSIONS`` or ``MANAGE_GUILD_EXPRESSIONS``
+            permission.
         """
         path = f"/guilds/{guild_id}/stickers"
-        return await self._client._request("GET", path)
+        return await self._client._request("GET", path, model=Sticker, many=True)
 
-    async def get_guild_sticker(self, guild_id: int, sticker_id: int) -> ClientResponse:
+    async def get_guild_sticker(self, guild_id: int, sticker_id: int) -> Sticker:
         """Get a sticker in a guild.
 
         Parameters
         ----------
         guild_id : int
-            The ID of the guild to get the sticker for.
+            The ID of the guild the sticker is in.
         sticker_id : int
             The ID of the sticker to get.
 
         Returns
         -------
-        ClientResponse
-            A sticker object.
+        Sticker
+            The sticker. ``user`` is only filled in if the bot has the
+            ``CREATE_GUILD_EXPRESSIONS`` or ``MANAGE_GUILD_EXPRESSIONS``
+            permission.
         """
         path = f"/guilds/{guild_id}/stickers/{sticker_id}"
-        return await self._client._request("GET", path)
+        return await self._client._request("GET", path, model=Sticker)
 
     async def modify_guild_sticker(
         self,
@@ -87,13 +111,13 @@ class StickerPaths:
         description: Optional[str] = None,
         tags: Optional[str] = None,
         reason: Optional[str] = None,
-    ) -> ClientResponse:
+    ) -> Sticker:
         """Modify a sticker in a guild.
 
         Parameters
         ----------
         guild_id : int
-            The ID of the guild to modify the sticker for.
+            The ID of the guild the sticker is in.
         sticker_id : int
             The ID of the sticker to modify.
         name : str, optional
@@ -107,11 +131,11 @@ class StickerPaths:
 
         Returns
         -------
-        ClientResponse
-            A sticker object.
+        Sticker
+            The updated sticker.
         """
         path = f"/guilds/{guild_id}/stickers/{sticker_id}"
-        payload = {}
+        payload: Dict[str, Any] = {}
         if name is not None:
             payload["name"] = name
         if description is not None:
@@ -120,29 +144,28 @@ class StickerPaths:
             payload["tags"] = tags
 
         return await self._client._request(
-            "PATCH", path, json=payload, headers={"X-Audit-Log-Reason": reason}
+            "PATCH",
+            path,
+            json=payload,
+            headers={"X-Audit-Log-Reason": reason},
+            model=Sticker,
         )
 
     async def delete_guild_sticker(
         self, guild_id: int, sticker_id: int, reason: Optional[str] = None
-    ) -> ClientResponse:
+    ) -> None:
         """Delete a sticker in a guild.
 
         Parameters
         ----------
         guild_id : int
-            The ID of the guild to delete the sticker for.
+            The ID of the guild the sticker is in.
         sticker_id : int
             The ID of the sticker to delete.
         reason : str, optional
             A reason for this action that will be displayed in the audit log, by default None
-
-        Returns
-        -------
-        ClientResponse
-            The response from Discord.
         """
         path = f"/guilds/{guild_id}/stickers/{sticker_id}"
-        return await self._client._request(
+        await self._client._request(
             "DELETE", path, headers={"X-Audit-Log-Reason": reason}
         )

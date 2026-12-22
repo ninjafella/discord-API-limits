@@ -488,3 +488,93 @@ async def test_running_out_of_attempts_counts_as_failed(make_client, sleep_spy):
     assert stats["failed"] == 1
     assert stats["rate_limits"] == 2
     assert stats["processing"] == 0
+
+
+# --- Response bodies and models ------------------------------------------
+
+
+async def test_no_content_returns_none(make_client):
+    async def delete(request):
+        return web.Response(status=204, headers=_rl_headers())
+
+    client = await make_client([("DELETE", "/thing", delete)])
+    assert await client._request("DELETE", "/thing") is None
+
+
+async def test_json_body_becomes_the_requested_model(make_client):
+    from discord_limits.objects import User
+
+    async def get_user(request):
+        return web.json_response(
+            {"id": "80351110224678912", "username": "nelly"}, headers=_rl_headers()
+        )
+
+    client = await make_client([("GET", "/users/1", get_user)])
+    user = await client._request("GET", "/users/1", model=User)
+    assert isinstance(user, User)
+    assert user.id == 80351110224678912  # snowflake string became an int
+    assert user.raw["username"] == "nelly"
+
+
+async def test_json_array_becomes_a_list_of_models(make_client):
+    from discord_limits.objects import Role
+
+    async def get_roles(request):
+        return web.json_response(
+            [{"id": "1", "name": "@everyone"}, {"id": "2", "name": "Mods"}],
+            headers=_rl_headers(),
+        )
+
+    client = await make_client([("GET", "/guilds/1/roles", get_roles)])
+    roles = await client._request("GET", "/guilds/1/roles", model=Role, many=True)
+    assert [type(r) for r in roles] == [Role, Role]
+    assert [r.name for r in roles] == ["@everyone", "Mods"]
+
+
+async def test_non_json_body_is_returned_as_text(make_client):
+    async def plain(request):
+        return web.Response(text="pong", headers=_rl_headers())
+
+    client = await make_client([("GET", "/plain", plain)])
+    assert await client._request("GET", "/plain") == "pong"
+
+
+async def test_audit_log_reason_is_url_encoded(make_client):
+    seen = {}
+
+    async def kick(request):
+        seen["reason"] = request.headers.get("X-Audit-Log-Reason")
+        return web.Response(status=204, headers=_rl_headers())
+
+    client = await make_client([("DELETE", "/guilds/1/members/2", kick)])
+    await client._request(
+        "DELETE",
+        "/guilds/1/members/2",
+        headers={"X-Audit-Log-Reason": "spam 🚫 & ads"},
+    )
+    # Spaces are kept; the emoji and & are percent-encoded, as Discord asks.
+    assert seen["reason"] == "spam %F0%9F%9A%AB %26 ads"
+
+
+async def test_none_headers_are_dropped(make_client):
+    seen = {}
+
+    async def delete(request):
+        seen["has_reason"] = "X-Audit-Log-Reason" in request.headers
+        return web.Response(status=204, headers=_rl_headers())
+
+    client = await make_client([("DELETE", "/x", delete)])
+    await client._request("DELETE", "/x", headers={"X-Audit-Log-Reason": None})
+    assert seen["has_reason"] is False
+
+
+async def test_bool_query_params_are_sent_as_words(make_client):
+    seen = {}
+
+    async def get_guild(request):
+        seen.update(request.query)
+        return web.json_response({"id": "1"}, headers=_rl_headers())
+
+    client = await make_client([("GET", "/guilds/1", get_guild)])
+    await client._request("GET", "/guilds/1", params={"with_counts": True, "x": False})
+    assert seen == {"with_counts": "true", "x": "false"}

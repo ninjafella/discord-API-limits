@@ -1,13 +1,18 @@
-from typing import TYPE_CHECKING, Any, List, Optional
+from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
-from aiohttp import ClientResponse
+from discord_limits.objects import InteractionCallbackResponse, Message
 
 if TYPE_CHECKING:
     from discord_limits import DiscordClient
 
 
 class InteractionsPaths:
-    """
+    """Endpoints for responding to interactions and managing follow-up messages.
+
+    Apart from the initial callback, these work like the webhook message
+    endpoints, using the application ID and the interaction token. An
+    interaction token stays valid for 15 minutes.
+
     Parameters
     ----------
     client : discord_limits.DiscordClient
@@ -22,73 +27,89 @@ class InteractionsPaths:
         interaction_id: int,
         interaction_token: str,
         type: int,
-        data: Optional[dict] = None,
-    ) -> ClientResponse:
-        """Create an interaction response.
+        data: Optional[Dict[str, Any]] = None,
+        *,
+        with_response: bool = False,
+    ) -> Optional[InteractionCallbackResponse]:
+        """Respond to an interaction.
 
         Parameters
         ----------
         interaction_id : int
-            The ID of the interaction to create the response for.
+            The ID of the interaction to respond to.
         interaction_token : str
-            The token of the interaction to create the response for.
+            The token of the interaction to respond to.
         type : int
-            The type of response to create.
-        data : Any, optional
-            An optional response message, by default None
+            The interaction callback type.
+        data : Dict[str, Any], optional
+            The callback data, e.g. the message to send, by default None
+        with_response : bool, optional
+            Ask Discord to return the callback response object instead of
+            204 No Content, by default False
 
         Returns
         -------
-        ClientResponse
-            The response from Discord.
+        InteractionCallbackResponse or None
+            The callback response if ``with_response`` is True, otherwise None.
         """
         path = f"/interactions/{interaction_id}/{interaction_token}/callback"
-        payload = {"type": type}
+        payload: Dict[str, Any] = {"type": type}
         if data is not None:
-            payload["data"] = data  # type: ignore
-        return await self._client._request("POST", path, json=payload)
+            payload["data"] = data
+
+        if not with_response:
+            # Discord answers 204 No Content by default.
+            await self._client._request("POST", path, json=payload)
+            return None
+        return await self._client._request(
+            "POST",
+            path,
+            json=payload,
+            params={"with_response": with_response},
+            model=InteractionCallbackResponse,
+        )
 
     async def get_original_interaction_response(
         self, application_id: int, interaction_token: str
-    ) -> ClientResponse:
-        """Get the original interaction response.
+    ) -> Message:
+        """Get the initial response to an interaction.
 
         Parameters
         ----------
         application_id : int
-            The ID of the application to get the original interaction response for.
+            The ID of the application.
         interaction_token : str
-            The token of the interaction to get the original interaction response for.
+            The token of the interaction.
 
         Returns
         -------
-        ClientResponse
-            The response from Discord.
+        Message
+            The message sent as the initial response.
         """
         path = f"/webhooks/{application_id}/{interaction_token}/messages/@original"
-        return await self._client._request("GET", path)
+        return await self._client._request("GET", path, model=Message)
 
     async def edit_original_interaction_response(
         self,
         application_id: int,
         interaction_token: str,
-        content: Optional[Optional[str]] = None,
-        embeds: Optional[List[dict]] = None,
+        content: Optional[str] = None,
+        embeds: Optional[List[Dict[str, Any]]] = None,
         allowed_mentions: Any = None,
         components: Optional[List[Any]] = None,
-    ) -> ClientResponse:
-        """Edit the original interaction response.
+    ) -> Message:
+        """Edit the initial response to an interaction.
 
         Parameters
         ----------
         application_id : int
-            The ID of the application to edit the original interaction response for.
+            The ID of the application.
         interaction_token : str
-            The token of the interaction to edit the original interaction response for.
+            The token of the interaction.
         content : str, optional
             The message contents (up to 2000 characters), by default None
-        embeds : List[dict], optional
-            Embedded rich content, by default None
+        embeds : List[Dict[str, Any]], optional
+            Embedded rich content (up to 10 embeds), by default None
         allowed_mentions : Any, optional
             Allowed mentions for the message, by default None
         components : List[Any], optional
@@ -96,14 +117,14 @@ class InteractionsPaths:
 
         Returns
         -------
-        ClientResponse
-            A message object.
+        Message
+            The edited message.
         """
         path = f"/webhooks/{application_id}/{interaction_token}/messages/@original"
 
         # Only send fields the caller specified; these edit fields are nullable,
         # so sending null would wipe existing content/embeds/components.
-        payload = {}
+        payload: Dict[str, Any] = {}
         if content is not None:
             payload["content"] = content
         if embeds is not None:
@@ -113,27 +134,22 @@ class InteractionsPaths:
         if components is not None:
             payload["components"] = components
 
-        return await self._client._request("PATCH", path, json=payload)
+        return await self._client._request("PATCH", path, json=payload, model=Message)
 
     async def delete_original_interaction_response(
         self, application_id: int, interaction_token: str
-    ) -> ClientResponse:
-        """Delete the original interaction response.
+    ) -> None:
+        """Delete the initial response to an interaction.
 
         Parameters
         ----------
         application_id : int
-            The ID of the application to delete the original interaction response for.
+            The ID of the application.
         interaction_token : str
-            The token of the interaction to delete the original interaction response for.
-
-        Returns
-        -------
-        ClientResponse
-            The response from Discord.
+            The token of the interaction.
         """
         path = f"/webhooks/{application_id}/{interaction_token}/messages/@original"
-        return await self._client._request("DELETE", path)
+        await self._client._request("DELETE", path)
 
     async def create_followup_message(
         self,
@@ -141,37 +157,41 @@ class InteractionsPaths:
         interaction_token: str,
         content: Optional[str] = None,
         tts: Optional[bool] = None,
-        embeds: Optional[List[dict]] = None,
+        embeds: Optional[List[Dict[str, Any]]] = None,
         allowed_mentions: Any = None,
         components: Optional[List[Any]] = None,
-    ) -> ClientResponse:
-        """Create a followup message.
+        flags: Optional[int] = None,
+    ) -> Message:
+        """Send a follow-up message for an interaction.
 
         Parameters
         ----------
         application_id : int
-            The ID of the application to create the followup message for.
+            The ID of the application.
         interaction_token : str
-            The token of the interaction to create the followup message for.
+            The token of the interaction.
         content : str, optional
             The message contents (up to 2000 characters), by default None
         tts : bool, optional
             True if this is a TTS message, by default None
-        embeds : List[dict], optional
-            Embedded rich content, by default None
+        embeds : List[Dict[str, Any]], optional
+            Embedded rich content (up to 10 embeds), by default None
         allowed_mentions : Any, optional
             Allowed mentions for the message, by default None
         components : List[Any], optional
             The components to include with the message, by default None
+        flags : int, optional
+            Message flags. ``EPHEMERAL`` (64) makes the message visible only
+            to the user who used the interaction, by default None
 
         Returns
         -------
-        ClientResponse
-            A message object.
+        Message
+            The message that was sent.
         """
         path = f"/webhooks/{application_id}/{interaction_token}"
 
-        payload = {}
+        payload: Dict[str, Any] = {}
 
         if content is not None:
             payload["content"] = content
@@ -183,30 +203,34 @@ class InteractionsPaths:
             payload["allowed_mentions"] = allowed_mentions
         if components is not None:
             payload["components"] = components
+        if flags is not None:
+            payload["flags"] = flags
 
-        return await self._client._request("POST", path, json=payload)
+        # Follow-ups behave like executing a webhook with wait=true, so Discord
+        # always answers with the message.
+        return await self._client._request("POST", path, json=payload, model=Message)
 
     async def get_followup_message(
         self, application_id: int, interaction_token: str, message_id: int
-    ) -> ClientResponse:
-        """Get a followup message.
+    ) -> Message:
+        """Get a follow-up message for an interaction.
 
         Parameters
         ----------
         application_id : int
-            The ID of the application to get the followup message for.
+            The ID of the application.
         interaction_token : str
-            The token of the interaction to get the followup message for.
+            The token of the interaction.
         message_id : int
             The ID of the message to get.
 
         Returns
         -------
-        ClientResponse
-            The response from Discord.
+        Message
+            The follow-up message.
         """
         path = f"/webhooks/{application_id}/{interaction_token}/messages/{message_id}"
-        return await self._client._request("GET", path)
+        return await self._client._request("GET", path, model=Message)
 
     async def edit_followup_message(
         self,
@@ -214,24 +238,24 @@ class InteractionsPaths:
         interaction_token: str,
         message_id: int,
         content: Optional[str] = None,
-        embeds: Optional[List[dict]] = None,
+        embeds: Optional[List[Dict[str, Any]]] = None,
         allowed_mentions: Any = None,
         components: Optional[List[Any]] = None,
-    ) -> ClientResponse:
-        """Edit a followup message.
+    ) -> Message:
+        """Edit a follow-up message for an interaction.
 
         Parameters
         ----------
         application_id : int
-            The ID of the application to edit the followup message for.
+            The ID of the application.
         interaction_token : str
-            The token of the interaction to edit the followup message for.
+            The token of the interaction.
         message_id : int
             The ID of the message to edit.
         content : str, optional
             The message contents (up to 2000 characters), by default None
-        embeds : List[dict], optional
-            Embedded rich content, by default None
+        embeds : List[Dict[str, Any]], optional
+            Embedded rich content (up to 10 embeds), by default None
         allowed_mentions : Any, optional
             Allowed mentions for the message, by default None
         components : List[Any], optional
@@ -239,14 +263,14 @@ class InteractionsPaths:
 
         Returns
         -------
-        ClientResponse
-            A message object.
+        Message
+            The edited message.
         """
         path = f"/webhooks/{application_id}/{interaction_token}/messages/{message_id}"
 
         # Only send fields the caller specified; these edit fields are nullable,
         # so sending null would wipe existing content/embeds/components.
-        payload = {}
+        payload: Dict[str, Any] = {}
         if content is not None:
             payload["content"] = content
         if embeds is not None:
@@ -256,7 +280,7 @@ class InteractionsPaths:
         if components is not None:
             payload["components"] = components
 
-        return await self._client._request("PATCH", path, json=payload)
+        return await self._client._request("PATCH", path, json=payload, model=Message)
 
     async def delete_followup_message(
         self,
@@ -264,27 +288,22 @@ class InteractionsPaths:
         interaction_token: str,
         message_id: int,
         thread_id: Optional[int] = None,
-    ) -> ClientResponse:
-        """Delete a followup message.
+    ) -> None:
+        """Delete a follow-up message for an interaction.
 
         Parameters
         ----------
         application_id : int
-            The ID of the application to delete the followup message for.
+            The ID of the application.
         interaction_token : str
-            The token of the interaction to delete the followup message for.
+            The token of the interaction.
         message_id : int
             The ID of the message to delete.
         thread_id : int, optional
             ID of the thread the message is in, by default None
-
-        Returns
-        -------
-        ClientResponse
-            The response from Discord.
         """
-        params = {}
+        params: Dict[str, Any] = {}
         if thread_id is not None:
             params["thread_id"] = thread_id
         path = f"/webhooks/{application_id}/{interaction_token}/messages/{message_id}"
-        return await self._client._request("DELETE", path, params=params)
+        await self._client._request("DELETE", path, params=params)

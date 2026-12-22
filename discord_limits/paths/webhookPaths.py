@@ -1,15 +1,18 @@
-from typing import TYPE_CHECKING, Any, List, Optional
-
-from aiohttp import ClientResponse
+from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
 from discord_limits.errors import InvalidParams
+from discord_limits.objects import Message, Webhook
 
 if TYPE_CHECKING:
     from discord_limits import DiscordClient
 
 
 class WebhookPaths:
-    """
+    """Endpoints for creating, managing and executing webhooks.
+
+    The ``*_with_token`` methods and the webhook message methods authenticate
+    with the webhook's token in the URL, so they don't send the bot token.
+
     Parameters
     ----------
     client : discord_limits.DiscordClient
@@ -20,35 +23,48 @@ class WebhookPaths:
         self._client = client
 
     async def create_webhook(
-        self, channel_id: int, name: str, reason: Optional[str] = None
-    ) -> ClientResponse:
-        """Create a webhook.
+        self,
+        channel_id: int,
+        name: str,
+        reason: Optional[str] = None,
+        avatar: Optional[str] = None,
+    ) -> Webhook:
+        """Create a webhook. Needs the ``MANAGE_WEBHOOKS`` permission.
 
         Parameters
         ----------
         channel_id : int
             The ID of the channel to create the webhook in.
         name : str
-            Name of the webhook (1-80 characters).
+            Name of the webhook (1-80 characters). It can't contain "clyde"
+            or "discord".
         reason : str, optional
             A reason for this action that will be displayed in the audit log, by default None
+        avatar : str, optional
+            The default avatar as image data, by default None
 
         Returns
         -------
-        ClientResponse
-            A webhook object.
+        Webhook
+            The webhook that was created.
         """
         path = f"/channels/{channel_id}/webhooks"
-        payload = {
+        payload: Dict[str, Any] = {
             "name": name,
         }
+        if avatar is not None:
+            payload["avatar"] = avatar
 
         return await self._client._request(
-            "POST", path, json=payload, headers={"X-Audit-Log-Reason": reason}
+            "POST",
+            path,
+            json=payload,
+            headers={"X-Audit-Log-Reason": reason},
+            model=Webhook,
         )
 
-    async def get_channel_webhooks(self, channel_id: int) -> ClientResponse:
-        """Get a list of webhooks for a channel.
+    async def get_channel_webhooks(self, channel_id: int) -> List[Webhook]:
+        """Get the webhooks of a channel. Needs the ``MANAGE_WEBHOOKS`` permission.
 
         Parameters
         ----------
@@ -57,14 +73,14 @@ class WebhookPaths:
 
         Returns
         -------
-        ClientResponse
-            A list of webhook objects.
+        List[Webhook]
+            The channel's webhooks.
         """
         path = f"/channels/{channel_id}/webhooks"
-        return await self._client._request("GET", path)
+        return await self._client._request("GET", path, model=Webhook, many=True)
 
-    async def get_guild_webhooks(self, guild_id: int) -> ClientResponse:
-        """Get a list of webhooks for a guild.
+    async def get_guild_webhooks(self, guild_id: int) -> List[Webhook]:
+        """Get the webhooks of a guild. Needs the ``MANAGE_WEBHOOKS`` permission.
 
         Parameters
         ----------
@@ -73,14 +89,17 @@ class WebhookPaths:
 
         Returns
         -------
-        ClientResponse
-            A list of webhook objects.
+        List[Webhook]
+            The guild's webhooks.
         """
         path = f"/guilds/{guild_id}/webhooks"
-        return await self._client._request("GET", path)
+        return await self._client._request("GET", path, model=Webhook, many=True)
 
-    async def get_webhook(self, webhook_id: int) -> ClientResponse:
+    async def get_webhook(self, webhook_id: int) -> Webhook:
         """Get a webhook.
+
+        Needs the ``MANAGE_WEBHOOKS`` permission unless the application owns
+        the webhook.
 
         Parameters
         ----------
@@ -89,16 +108,16 @@ class WebhookPaths:
 
         Returns
         -------
-        ClientResponse
-            A webhook object.
+        Webhook
+            The webhook.
         """
         path = f"/webhooks/{webhook_id}"
-        return await self._client._request("GET", path)
+        return await self._client._request("GET", path, model=Webhook)
 
     async def get_webhook_with_token(
         self, webhook_id: int, webhook_token: str
-    ) -> ClientResponse:
-        """Get a webhook with a token.
+    ) -> Webhook:
+        """Get a webhook using its token instead of the bot token.
 
         Parameters
         ----------
@@ -109,11 +128,11 @@ class WebhookPaths:
 
         Returns
         -------
-        ClientResponse
-            A webhook object.
+        Webhook
+            The webhook, without its ``user`` field.
         """
         path = f"/webhooks/{webhook_id}/{webhook_token}"
-        return await self._client._request("GET", path, auth=False)
+        return await self._client._request("GET", path, auth=False, model=Webhook)
 
     async def edit_webhook(
         self,
@@ -121,8 +140,9 @@ class WebhookPaths:
         name: Optional[str] = None,
         channel_id: Optional[int] = None,
         reason: Optional[str] = None,
-    ) -> ClientResponse:
-        """Edit a webhook.
+        avatar: Optional[str] = None,
+    ) -> Webhook:
+        """Edit a webhook. Needs the ``MANAGE_WEBHOOKS`` permission.
 
         Parameters
         ----------
@@ -131,24 +151,32 @@ class WebhookPaths:
         name : str, optional
             The default name of the webhook, by default None
         channel_id : int, optional
-            The new channel id this webhook should be moved to, by default None
+            The new channel ID this webhook should be moved to, by default None
         reason : str, optional
             A reason for this action that will be displayed in the audit log, by default None
+        avatar : str, optional
+            The default avatar as image data, by default None
 
         Returns
         -------
-        ClientResponse
-            A webhook object.
+        Webhook
+            The updated webhook.
         """
         path = f"/webhooks/{webhook_id}"
-        payload = {}
+        payload: Dict[str, Any] = {}
         if name is not None:
             payload["name"] = name
         if channel_id is not None:
             payload["channel_id"] = channel_id
+        if avatar is not None:
+            payload["avatar"] = avatar
 
         return await self._client._request(
-            "PATCH", path, json=payload, headers={"X-Audit-Log-Reason": reason}
+            "PATCH",
+            path,
+            json=payload,
+            headers={"X-Audit-Log-Reason": reason},
+            model=Webhook,
         )
 
     async def edit_webhook_with_token(
@@ -157,8 +185,12 @@ class WebhookPaths:
         webhook_token: str,
         name: Optional[str] = None,
         reason: Optional[str] = None,
-    ) -> ClientResponse:
-        """Edit a webhook with a token.
+        avatar: Optional[str] = None,
+    ) -> Webhook:
+        """Edit a webhook using its token instead of the bot token.
+
+        Unlike :meth:`edit_webhook`, this can't move the webhook to another
+        channel.
 
         Parameters
         ----------
@@ -170,17 +202,21 @@ class WebhookPaths:
             The default name of the webhook, by default None
         reason : str, optional
             A reason for this action that will be displayed in the audit log, by default None
+        avatar : str, optional
+            The default avatar as image data, by default None
 
         Returns
         -------
-        ClientResponse
-            A webhook object.
+        Webhook
+            The updated webhook, without its ``user`` field.
         """
         path = f"/webhooks/{webhook_id}/{webhook_token}"
-        payload = {}
+        payload: Dict[str, Any] = {}
 
         if name is not None:
             payload["name"] = name
+        if avatar is not None:
+            payload["avatar"] = avatar
 
         return await self._client._request(
             "PATCH",
@@ -188,12 +224,13 @@ class WebhookPaths:
             json=payload,
             auth=False,
             headers={"X-Audit-Log-Reason": reason},
+            model=Webhook,
         )
 
     async def delete_webhook(
         self, webhook_id: int, reason: Optional[str] = None
-    ) -> ClientResponse:
-        """Delete a webhook.
+    ) -> None:
+        """Delete a webhook. Needs the ``MANAGE_WEBHOOKS`` permission.
 
         Parameters
         ----------
@@ -201,21 +238,16 @@ class WebhookPaths:
             The ID of the webhook to delete.
         reason : str, optional
             A reason for this action that will be displayed in the audit log, by default None
-
-        Returns
-        -------
-        ClientResponse
-            The response from Discord.
         """
         path = f"/webhooks/{webhook_id}"
-        return await self._client._request(
+        await self._client._request(
             "DELETE", path, headers={"X-Audit-Log-Reason": reason}
         )
 
     async def delete_webhook_with_token(
         self, webhook_id: int, webhook_token: str, reason: Optional[str] = None
-    ) -> ClientResponse:
-        """Delete a webhook with a token.
+    ) -> None:
+        """Delete a webhook using its token instead of the bot token.
 
         Parameters
         ----------
@@ -225,14 +257,9 @@ class WebhookPaths:
             The token of the webhook to delete.
         reason : str, optional
             A reason for this action that will be displayed in the audit log, by default None
-
-        Returns
-        -------
-        ClientResponse
-            The response from Discord.
         """
         path = f"/webhooks/{webhook_id}/{webhook_token}"
-        return await self._client._request(
+        await self._client._request(
             "DELETE", path, auth=False, headers={"X-Audit-Log-Reason": reason}
         )
 
@@ -246,13 +273,16 @@ class WebhookPaths:
         username: Optional[str] = None,
         avatar_url: Optional[str] = None,
         tts: bool = False,
-        embeds: Optional[List[dict]] = None,
+        embeds: Optional[List[Dict[str, Any]]] = None,
         allowed_mentions: Any = None,
         components: Optional[List[Any]] = None,
         flags: Optional[int] = None,
         thread_name: Optional[str] = None,
-    ) -> ClientResponse:
-        """Execute a webhook.
+        with_components: bool = False,
+        applied_tags: Optional[List[int]] = None,
+        poll: Optional[Dict[str, Any]] = None,
+    ) -> Optional[Message]:
+        """Send a message through a webhook.
 
         Parameters
         ----------
@@ -261,9 +291,11 @@ class WebhookPaths:
         webhook_token : str
             The token of the webhook to execute.
         wait : bool, optional
-            Waits for server confirmation of message send before response, and returns the created message body, by default False
+            Wait for Discord to confirm the message was sent and return it.
+            Without it Discord answers 204 No Content, by default False
         thread_id : int, optional
-            Send a message to the specified thread within a webhook's channel, by default None
+            Send the message to this thread in the webhook's channel. The
+            thread is unarchived, by default None
         content : str, optional
             The message contents (up to 2000 characters), by default None
         username : str, optional
@@ -272,36 +304,64 @@ class WebhookPaths:
             Override the default avatar of the webhook, by default None
         tts : bool, optional
             True if this is a TTS message, by default False
-        embeds : List[dict], optional
-            Embedded rich content, by default None
+        embeds : List[Dict[str, Any]], optional
+            Embedded rich content (up to 10 embeds), by default None
         allowed_mentions : Any, optional
             Allowed mentions for the message, by default None
         components : List[Any], optional
-            The components to include with the message, by default None
+            The components to include with the message. Webhooks not owned by
+            an application need ``with_components`` for these to be used,
+            by default None
+        flags : int, optional
+            Message flags. Only ``SUPPRESS_EMBEDS``, ``SUPPRESS_NOTIFICATIONS``
+            and ``IS_COMPONENTS_V2`` may be set, by default None
+        thread_name : str, optional
+            Create a thread with this name. Only for forum and media
+            channels, by default None
+        with_components : bool, optional
+            Let a webhook that isn't owned by an application send
+            non-interactive components, by default False
+        applied_tags : List[int], optional
+            Tag IDs to apply to a new forum or media thread, by default None
+        poll : Dict[str, Any], optional
+            A poll request object to attach, by default None
 
         Returns
         -------
-        ClientResponse
-            The response from Discord.
+        Message or None
+            The message that was sent if ``wait`` is True, otherwise None.
 
         Raises
         ------
         InvalidParams
-            If content or embeds are provided.
+            If none of content, embeds, components, poll or thread_name is
+            provided.
         """
         path = f"/webhooks/{webhook_id}/{webhook_token}"
-        if content is None and embeds is None and components is None and thread_name is None:
+        # Discord needs something to post; catch an empty message before the
+        # request instead of getting a 400 back.
+        if (
+            content is None
+            and embeds is None
+            and components is None
+            and poll is None
+            and thread_name is None
+        ):
             raise InvalidParams(
-                "content, embeds, components or thread_name must be provided"
+                "content, embeds, components, poll or thread_name must be provided"
             )
 
-        params = {}
-        if wait is not None:
+        # Both query flags default to false on Discord's side, so only send
+        # them when they are turned on.
+        params: Dict[str, Any] = {}
+        if wait:
             params["wait"] = wait
         if thread_id is not None:
             params["thread_id"] = thread_id
+        if with_components:
+            params["with_components"] = with_components
 
-        payload = {}
+        payload: Dict[str, Any] = {}
 
         if content is not None:
             payload["content"] = content
@@ -321,9 +381,19 @@ class WebhookPaths:
             payload["flags"] = flags
         if thread_name is not None:
             payload["thread_name"] = thread_name
+        if applied_tags is not None:
+            payload["applied_tags"] = applied_tags
+        if poll is not None:
+            payload["poll"] = poll
 
+        if not wait:
+            # 204 No Content: there is no message to return.
+            await self._client._request(
+                "POST", path, json=payload, params=params, auth=False
+            )
+            return None
         return await self._client._request(
-            "POST", path, json=payload, params=params, auth=False
+            "POST", path, json=payload, params=params, auth=False, model=Message
         )
 
     async def get_webhook_message(
@@ -332,30 +402,32 @@ class WebhookPaths:
         webhook_token: str,
         message_id: int,
         thread_id: Optional[int] = None,
-    ) -> ClientResponse:
-        """Get a message from a webhook.
+    ) -> Message:
+        """Get a message the webhook sent.
 
         Parameters
         ----------
         webhook_id : int
-            The ID of the webhook to get the message from.
+            The ID of the webhook that sent the message.
         webhook_token : str
-            The token of the webhook to get the message from.
+            The token of the webhook.
         message_id : int
             The ID of the message to get.
         thread_id : int, optional
-            The ID of the thread to get the message from, by default None
+            The ID of the thread the message is in, by default None
 
         Returns
         -------
-        ClientResponse
-            A message object.
+        Message
+            The message.
         """
         path = f"/webhooks/{webhook_id}/{webhook_token}/messages/{message_id}"
-        params = {}
+        params: Dict[str, Any] = {}
         if thread_id is not None:
             params["thread_id"] = thread_id
-        return await self._client._request("GET", path, params=params, auth=False)
+        return await self._client._request(
+            "GET", path, params=params, auth=False, model=Message
+        )
 
     async def edit_webhook_message(
         self,
@@ -364,45 +436,51 @@ class WebhookPaths:
         message_id: int,
         thread_id: Optional[int] = None,
         content: Optional[str] = None,
-        embeds: Optional[List[dict]] = None,
+        embeds: Optional[List[Dict[str, Any]]] = None,
         allowed_mentions: Any = None,
         components: Optional[List[Any]] = None,
-    ) -> ClientResponse:
-        """Edit a message from a webhook.
+        with_components: bool = False,
+    ) -> Message:
+        """Edit a message the webhook sent.
 
         Parameters
         ----------
         webhook_id : int
-            The ID of the webhook to edit the message from.
+            The ID of the webhook that sent the message.
         webhook_token : str
-            The token of the webhook to edit the message from.
+            The token of the webhook.
         message_id : int
             The ID of the message to edit.
         thread_id : int, optional
             ID of the thread the message is in, by default None
         content : str, optional
             The message contents (up to 2000 characters), by default None
-        embeds : List[dict], optional
-            Embedded rich content, by default None
+        embeds : List[Dict[str, Any]], optional
+            Embedded rich content (up to 10 embeds), by default None
         allowed_mentions : Any, optional
             Allowed mentions for the message, by default None
         components : List[Any], optional
             The components to include with the message, by default None
+        with_components : bool, optional
+            Let a webhook that isn't owned by an application send
+            non-interactive components, by default False
 
         Returns
         -------
-        ClientResponse
-            A message object.
+        Message
+            The edited message.
         """
         path = f"/webhooks/{webhook_id}/{webhook_token}/messages/{message_id}"
 
-        params = {}
+        params: Dict[str, Any] = {}
         if thread_id is not None:
             params["thread_id"] = thread_id
+        if with_components:
+            params["with_components"] = with_components
 
         # Only send fields the caller specified; these edit fields are nullable,
         # so sending null would wipe existing content/embeds/components.
-        payload = {}
+        payload: Dict[str, Any] = {}
         if content is not None:
             payload["content"] = content
         if embeds is not None:
@@ -412,7 +490,7 @@ class WebhookPaths:
         if components is not None:
             payload["components"] = components
         return await self._client._request(
-            "PATCH", path, json=payload, params=params, auth=False
+            "PATCH", path, json=payload, params=params, auth=False, model=Message
         )
 
     async def delete_webhook_message(
@@ -421,29 +499,22 @@ class WebhookPaths:
         webhook_token: str,
         message_id: int,
         thread_id: Optional[int] = None,
-    ) -> ClientResponse:
-        """Delete a message from a webhook.
+    ) -> None:
+        """Delete a message the webhook sent.
 
         Parameters
         ----------
         webhook_id : int
-            The ID of the webhook to delete the message from.
+            The ID of the webhook that sent the message.
         webhook_token : str
-            The token of the webhook to delete the message from.
+            The token of the webhook.
         message_id : int
             The ID of the message to delete.
         thread_id : int, optional
             ID of the thread the message is in, by default None
-
-        Returns
-        -------
-        ClientResponse
-            The response from Discord.
         """
         path = f"/webhooks/{webhook_id}/{webhook_token}/messages/{message_id}"
-        params = {}
+        params: Dict[str, Any] = {}
         if thread_id is not None:
             params["thread_id"] = thread_id
-        return await self._client._request(
-            "DELETE", path, params=params, auth=False
-        )
+        await self._client._request("DELETE", path, params=params, auth=False)

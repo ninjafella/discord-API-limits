@@ -49,15 +49,27 @@ async def make_client():
         await server.close()
 
 
+class _Calls(list):
+    """The requests a ``capture_client`` recorded, oldest first.
+
+    Set :attr:`reply` to the JSON the fake ``_request`` should answer with.
+    It is converted with the ``model``/``many`` the path method asked for,
+    just as the real client does, so tests can check the returned models.
+    """
+
+    reply = None
+
+
 @pytest.fixture
 def capture_client():
     """Return ``(client, calls)`` where ``_request`` is replaced by a recorder.
 
     Useful for asserting exactly what a path helper builds (method, path,
-    body, params, headers) without any network activity.
+    body, params, headers, and the model it asks for) without any network
+    activity. Each call returns ``calls.reply`` (default ``None``).
     """
     client = discord_limits.DiscordClient("TESTTOKEN", "bot", suppress_warnings=True)
-    calls = []
+    calls = _Calls()
 
     async def fake_request(
         method,
@@ -68,6 +80,8 @@ def capture_client():
         params=None,
         auth=True,
         metadata=None,
+        model=None,
+        many=False,
     ):
         calls.append(
             {
@@ -78,9 +92,16 @@ def capture_client():
                 "params": params,
                 "auth": auth,
                 "metadata": metadata,
+                "model": model,
+                "many": many,
             }
         )
-        return None
+        data = calls.reply
+        if model is None or data is None:
+            return data
+        if many:
+            return [model.from_dict(item) for item in data]
+        return model.from_dict(data)
 
     client._request = fake_request  # type: ignore[assignment]
     return client, calls

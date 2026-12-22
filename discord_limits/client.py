@@ -522,7 +522,8 @@ class DiscordClient(Paths):
             The JSON body. A few endpoints, such as bulk overwriting
             application commands, take a JSON array.
         params : dict or None, optional
-            Query-string parameters.
+            Query-string parameters. ``bool`` values are sent as ``"true"``
+            or ``"false"``.
         auth : bool, optional
             Whether to send the ``Authorization`` header. Default ``True``.
         metadata : str or None, optional
@@ -569,6 +570,14 @@ class DiscordClient(Paths):
         request_headers: RequestHeaders = {
             k: v for k, v in (headers or {}).items() if v is not None
         }
+
+        if params:
+            # aiohttp refuses bool query values, and Discord expects the
+            # words "true"/"false", so convert them here once for every path.
+            params = {
+                k: ("true" if v else "false") if isinstance(v, bool) else v
+                for k, v in params.items()
+            }
 
         reason = request_headers.get("X-Audit-Log-Reason")
         if reason is not None:

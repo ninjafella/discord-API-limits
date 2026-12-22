@@ -1,22 +1,55 @@
-from typing import TYPE_CHECKING, Any, List, Optional, TypeVar
+import datetime
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Union
+from urllib.parse import quote
 
-from aiohttp import ClientResponse
-
+from discord_limits import helpers
 from discord_limits.errors import InvalidParams
+
+from ..objects import (
+    Channel,
+    FollowedChannel,
+    Invite,
+    Message,
+    MessagePins,
+    ThreadList,
+    ThreadMember,
+    User,
+)
 
 if TYPE_CHECKING:
     from discord_limits import DiscordClient
 
-import datetime
-from urllib.parse import quote
+# A point in time Discord expects as an ISO 8601 string. Either pass a
+# ``datetime.datetime`` (converted for you) or an already formatted string.
+Timestamp = Union[datetime.datetime, str]
 
-from discord_limits import helpers
 
-ISO8601_timestamp = TypeVar("ISO8601_timestamp", str, bytes)
+def _iso8601(value: Timestamp) -> str:
+    """Return ``value`` as an ISO 8601 string for a query parameter.
+
+    Parameters
+    ----------
+    value : datetime.datetime or str
+        A datetime, or a string that is already ISO 8601.
+
+    Returns
+    -------
+    str
+        The ISO 8601 form of ``value``.
+    """
+    if isinstance(value, datetime.datetime):
+        return value.isoformat()
+    return value
 
 
 class ChannelPaths:
-    """
+    """Endpoints for channels, messages, reactions, pins and threads.
+
+    Reach these through ``client.channel`` rather than building this class
+    yourself. Every method sends one request to Discord and returns the
+    response converted to a model from :mod:`discord_limits.objects`, or
+    ``None`` when Discord answers with 204 No Content.
+
     Parameters
     ----------
     client : discord_limits.DiscordClient
@@ -26,8 +59,11 @@ class ChannelPaths:
     def __init__(self, client: "DiscordClient"):
         self._client = client
 
-    async def get_channel(self, channel_id: int) -> ClientResponse:
+    async def get_channel(self, channel_id: int) -> Channel:
         """Get a channel by ID.
+
+        For a thread, the result also includes the current user's thread
+        member object (``member``) if they have joined it.
 
         Parameters
         ----------
@@ -36,16 +72,20 @@ class ChannelPaths:
 
         Returns
         -------
-        ClientResponse
-            Channel information.
+        Channel
+            The channel.
         """
         path = f"/channels/{channel_id}"
-        return await self._client._request("GET", path)
+        return await self._client._request("GET", path, model=Channel)
 
     async def edit_channel(
         self, channel_id: int, *, reason: Optional[str] = None, **options: Any
-    ) -> ClientResponse:
+    ) -> Channel:
         """Update a channel's settings.
+
+        Which options are allowed depends on the channel type (guild channel,
+        group DM or thread); see Discord's "Modify Channel" docs. Unknown
+        options are dropped before the request is sent.
 
         Parameters
         ----------
@@ -54,12 +94,15 @@ class ChannelPaths:
         reason : Optional[str], optional
             A reason for this edit that will be displayed in the audit log, by default None
         options : Any
-            The params required to update the required aspects of the channel.
+            The fields to change, for example ``name`` (1-100 characters),
+            ``topic`` (0-1024 characters, 0-4096 for forum and media
+            channels), ``rate_limit_per_user`` (0-21600 seconds) or
+            ``applied_tags`` (up to 5, threads in forum/media channels only).
 
         Returns
         -------
-        ClientResponse
-            A dict containing a channel object.
+        Channel
+            The updated channel.
         """
         path = f"/channels/{channel_id}"
         valid_keys = (
@@ -90,12 +133,16 @@ class ChannelPaths:
         )
         payload = {k: v for k, v in options.items() if k in valid_keys}
         return await self._client._request(
-            "PATCH", path, json=payload, headers={"X-Audit-Log-Reason": reason}
+            "PATCH",
+            path,
+            json=payload,
+            headers={"X-Audit-Log-Reason": reason},
+            model=Channel,
         )
 
     async def delete_channel(
         self, channel_id: int, reason: Optional[str] = None
-    ) -> ClientResponse:
+    ) -> Channel:
         """Delete a channel, or close a private message.
 
         Parameters
@@ -107,23 +154,25 @@ class ChannelPaths:
 
         Returns
         -------
-        ClientResponse
-            The responce from Discord.
+        Channel
+            The channel that was deleted or closed.
         """
         path = f"/channels/{channel_id}"
         return await self._client._request(
-            "DELETE", path, headers={"X-Audit-Log-Reason": reason}
+            "DELETE", path, headers={"X-Audit-Log-Reason": reason}, model=Channel
         )
 
     async def get_channel_messages(
         self,
         channel_id: int,
-        limit=50,
+        limit: int = 50,
         before: Optional[int] = None,
         after: Optional[int] = None,
         around: Optional[int] = None,
-    ) -> ClientResponse:
-        """Get messages from a channel.
+    ) -> List[Message]:
+        """Get messages from a channel, newest first.
+
+        Only one of ``before``, ``after`` and ``around`` may be given.
 
         Parameters
         ----------
@@ -140,19 +189,23 @@ class ChannelPaths:
 
         Returns
         -------
-        ClientResponse
-            A list of message objects.
+        List[Message]
+            The messages, newest first.
 
         Raises
         ------
         InvalidParams
-            The limit is not between 1 and 100.
+            The limit is not between 1 and 100, or more than one of
+            ``before``, ``after`` and ``around`` was given.
         """
         if 1 > limit or limit > 100:
             raise InvalidParams("limit must be between 1 and 100")
+        # Discord documents the three anchors as mutually exclusive.
+        if sum(x is not None for x in (before, after, around)) > 1:
+            raise InvalidParams("only one of before, after and around may be given")
         path = f"/channels/{channel_id}/messages"
 
-        params = {
+        params: Dict[str, Any] = {
             "limit": limit,
         }
 
@@ -163,9 +216,11 @@ class ChannelPaths:
         if around is not None:
             params["around"] = around
 
-        return await self._client._request("GET", path, params=params)
+        return await self._client._request(
+            "GET", path, params=params, model=Message, many=True
+        )
 
-    async def get_message(self, channel_id: int, message_id: int) -> ClientResponse:
+    async def get_message(self, channel_id: int, message_id: int) -> Message:
         """Get a message from a channel.
 
         Parameters
@@ -177,11 +232,11 @@ class ChannelPaths:
 
         Returns
         -------
-        ClientResponse
-            A message object.
+        Message
+            The message.
         """
         path = f"/channels/{channel_id}/messages/{message_id}"
-        return await self._client._request("GET", path)
+        return await self._client._request("GET", path, model=Message)
 
     async def create_message(
         self,
@@ -197,7 +252,8 @@ class ChannelPaths:
         nonce: Optional[Any] = None,
         enforce_nonce: Optional[bool] = None,
         attachments: Optional[List[dict]] = None,
-    ) -> ClientResponse:
+        poll: Optional[dict] = None,
+    ) -> Message:
         """Post a message to a guild text or DM channel.
 
         Parameters
@@ -207,33 +263,64 @@ class ChannelPaths:
         content : str, optional
             Message contents (up to 2000 characters), by default None
         tts : bool, optional
-            true if this is a TTS message, by default None
+            True if this is a TTS message, by default None
         embeds : List[dict], optional
-            An array of dicts containing embed data, by default None
-        allowed_mentions : Any, optional
+            Up to 10 embeds (6000 characters in total), by default None
+        allowed_mentions : dict, optional
             Allowed mentions for the message, by default None
-        message_reference : Any, optional
-            Include to make your message a reply, by default None
-        components : List[Any], optional
+        message_reference : dict, optional
+            Include to make your message a reply or a forward, by default None.
+            A forward needs nothing else.
+        components : List[dict], optional
             An array of components to include with the message, by default None
         sticker_ids : List[int], optional
             IDs of up to 3 stickers in the server to send in the message, by default None
+        flags : int, optional
+            Message flags; only SUPPRESS_EMBEDS, SUPPRESS_NOTIFICATIONS,
+            IS_VOICE_MESSAGE and IS_COMPONENTS_V2 can be set, by default None
+        nonce : int or str, optional
+            Up to 25 characters, used to check the message was sent, by default None
+        enforce_nonce : bool, optional
+            If True and a message with the same nonce was sent by this user in
+            the last few minutes, that message is returned instead of a new
+            one being created, by default None
+        attachments : List[dict], optional
+            Attachment objects with filename and description, by default None
+        poll : dict, optional
+            A poll request object, by default None
 
         Returns
         -------
-        ClientResponse
-            A message object
+        Message
+            The message that was sent.
 
         Raises
         ------
         InvalidParams
-            content, embeds or sticker_ids must be provided.
+            None of content, embeds, sticker_ids, components, poll,
+            attachments or message_reference was provided.
         """
-        if content is None and embeds is None and sticker_ids is None:
-            raise InvalidParams("content, embeds or sticker_ids must be provided")
+        # Discord rejects an empty message. A forward (message_reference
+        # alone) is the one case that needs no content of its own.
+        if all(
+            x is None
+            for x in (
+                content,
+                embeds,
+                sticker_ids,
+                components,
+                poll,
+                attachments,
+                message_reference,
+            )
+        ):
+            raise InvalidParams(
+                "content, embeds, sticker_ids, components, poll, attachments "
+                "or message_reference must be provided"
+            )
         path = f"/channels/{channel_id}/messages"
 
-        payload = {}
+        payload: Dict[str, Any] = {}
 
         if content is not None:
             payload["content"] = content
@@ -257,32 +344,30 @@ class ChannelPaths:
             payload["enforce_nonce"] = enforce_nonce
         if attachments is not None:
             payload["attachments"] = attachments
+        if poll is not None:
+            payload["poll"] = poll
 
-        return await self._client._request("POST", path, json=payload)
+        return await self._client._request("POST", path, json=payload, model=Message)
 
-    async def crosspost_message(
-        self, channel_id: int, message_id: int
-    ) -> ClientResponse:
-        """Crosspost a message in a News Channel to following channels.
+    async def crosspost_message(self, channel_id: int, message_id: int) -> Message:
+        """Crosspost a message in an announcement channel to following channels.
 
         Parameters
         ----------
         channel_id : int
-            The ID of the channel the message to be corssposted is in.
+            The ID of the channel the message to be crossposted is in.
         message_id : int
             The ID of the message to be crossposted.
 
         Returns
         -------
-        ClientResponse
-            A message object.
+        Message
+            The crossposted message.
         """
         path = f"/channels/{channel_id}/messages/{message_id}/crosspost"
-        return await self._client._request("POST", path)
+        return await self._client._request("POST", path, model=Message)
 
-    async def add_reaction(
-        self, channel_id: int, message_id: int, emoji: str
-    ) -> ClientResponse:
+    async def add_reaction(self, channel_id: int, message_id: int, emoji: str) -> None:
         """Create a reaction for a message.
 
         Parameters
@@ -292,20 +377,16 @@ class ChannelPaths:
         message_id : int
             The ID of the message to add a reaction to.
         emoji : str
-            The emoji to react with.
-
-        Returns
-        -------
-        ClientResponse
-            The response from Discord.
+            The emoji to react with: a unicode emoji, or ``name:id`` for a
+            custom emoji. It is URL-encoded for you.
         """
         path = f"/channels/{channel_id}/messages/{message_id}/reactions/{quote(str(emoji))}/@me"
-        return await self._client._request("PUT", path)
+        await self._client._request("PUT", path)
 
     async def remove_own_reaction(
         self, channel_id: int, message_id: int, emoji: str
-    ) -> ClientResponse:
-        """Remove a reaction from a message.
+    ) -> None:
+        """Remove a reaction the current user made from a message.
 
         Parameters
         ----------
@@ -315,19 +396,14 @@ class ChannelPaths:
             The ID of the message to remove a reaction from.
         emoji : str
             The emoji to remove.
-
-        Returns
-        -------
-        ClientResponse
-            The response from Discord.
         """
         path = f"/channels/{channel_id}/messages/{message_id}/reactions/{quote(str(emoji))}/@me"
-        return await self._client._request("DELETE", path)
+        await self._client._request("DELETE", path)
 
     async def remove_reaction(
         self, channel_id: int, message_id: int, emoji: str, member_id: int
-    ) -> ClientResponse:
-        """Remove a users reaction from a message.
+    ) -> None:
+        """Remove another user's reaction from a message.
 
         Parameters
         ----------
@@ -339,14 +415,9 @@ class ChannelPaths:
             The emoji to remove.
         member_id : int
             The ID of the member thats reaction will be removed.
-
-        Returns
-        -------
-        ClientResponse
-            The response from Discord.
         """
         path = f"/channels/{channel_id}/messages/{message_id}/reactions/{quote(str(emoji))}/{member_id}"
-        return await self._client._request("DELETE", path)
+        await self._client._request("DELETE", path)
 
     async def get_reactions(
         self,
@@ -356,7 +427,7 @@ class ChannelPaths:
         limit: int = 25,
         after: Optional[int] = None,
         type: Optional[int] = None,
-    ) -> ClientResponse:
+    ) -> List[User]:
         """Get a list of users that reacted with this emoji.
 
         Parameters
@@ -372,22 +443,25 @@ class ChannelPaths:
         after : int, optional
             Get users after this user ID, by default None
         type : int, optional
-            The type of reaction (0 normal, 1 burst), by default None
+            The type of reaction: 0 for normal, 1 for burst (super reactions).
+            Discord uses 0 if not given, by default None
 
         Returns
         -------
-        ClientResponse
-            A list of user objects.
+        List[User]
+            The users who reacted.
 
         Raises
         ------
         InvalidParams
-            The limit is not between 1 and 100.
+            The limit is not between 1 and 100, or type is not 0 or 1.
         """
         if 1 > limit or limit > 100:
             raise InvalidParams("limit must be between 1 and 100")
+        if type is not None and type not in (0, 1):
+            raise InvalidParams("type must be 0 (normal) or 1 (burst)")
         path = f"/channels/{channel_id}/messages/{message_id}/reactions/{quote(str(emoji))}"
-        params = {
+        params: Dict[str, Any] = {
             "limit": limit,
         }
         if after is not None:
@@ -395,10 +469,12 @@ class ChannelPaths:
         if type is not None:
             params["type"] = type
 
-        return await self._client._request("GET", path, params=params)
+        return await self._client._request(
+            "GET", path, params=params, model=User, many=True
+        )
 
-    async def clear_reactions(self, channel_id: int, message_id: int) -> ClientResponse:
-        """Deletes all reactions on a message.
+    async def clear_reactions(self, channel_id: int, message_id: int) -> None:
+        """Delete all reactions on a message.
 
         Parameters
         ----------
@@ -406,19 +482,14 @@ class ChannelPaths:
             The ID of the channel the message is in.
         message_id : int
             The ID of the message to clear reactions from.
-
-        Returns
-        -------
-        ClientResponse
-            The response from Discord.
         """
         path = f"/channels/{channel_id}/messages/{message_id}/reactions"
-        return await self._client._request("DELETE", path)
+        await self._client._request("DELETE", path)
 
     async def clear_single_reaction(
         self, channel_id: int, message_id: int, emoji: str
-    ) -> ClientResponse:
-        """Deletes all the reactions for a given emoji on a message.
+    ) -> None:
+        """Delete all the reactions for a given emoji on a message.
 
         Parameters
         ----------
@@ -428,14 +499,9 @@ class ChannelPaths:
             The ID of the message to clear reactions from.
         emoji : str
             The emoji to clear reactions for.
-
-        Returns
-        -------
-        ClientResponse
-            The response from Discord.
         """
         path = f"/channels/{channel_id}/messages/{message_id}/reactions/{quote(str(emoji))}"
-        return await self._client._request("DELETE", path)
+        await self._client._request("DELETE", path)
 
     async def edit_message(
         self,
@@ -445,8 +511,13 @@ class ChannelPaths:
         embeds: Optional[List[dict]] = None,
         allowed_mentions: Optional[dict] = None,
         components: Optional[List[Any]] = None,
-    ) -> ClientResponse:
+        flags: Optional[int] = None,
+        attachments: Optional[List[dict]] = None,
+    ) -> Message:
         """Edit a previously sent message.
+
+        Only the author can edit content; other users with MANAGE_MESSAGES
+        can only change the flags.
 
         Parameters
         ----------
@@ -457,19 +528,26 @@ class ChannelPaths:
         content : str, optional
             Message contents (up to 2000 characters), by default None
         embeds : List[dict], optional
-            An array of dicts containing embed data, by default None
-        allowed_mentions : Any, optional
+            Up to 10 embeds, replacing the current ones, by default None
+        allowed_mentions : dict, optional
             Allowed mentions for the message, by default None
         components : List[Any], optional
             An array of components to include with the message, by default None
+        flags : int, optional
+            Message flags. Only SUPPRESS_EMBEDS can be set or unset, and
+            IS_COMPONENTS_V2 can only be set. Include every flag that is
+            already set, by default None
+        attachments : List[dict], optional
+            Every attachment to keep. Attachments left out are removed,
+            by default None
 
         Returns
         -------
-        ClientResponse
-            _description_
+        Message
+            The edited message.
         """
         path = f"/channels/{channel_id}/messages/{message_id}"
-        payload = {}
+        payload: Dict[str, Any] = {}
 
         if content is not None:
             payload["content"] = content
@@ -479,12 +557,16 @@ class ChannelPaths:
             payload["allowed_mentions"] = allowed_mentions
         if components is not None:
             payload["components"] = components
+        if flags is not None:
+            payload["flags"] = flags
+        if attachments is not None:
+            payload["attachments"] = attachments
 
-        return await self._client._request("PATCH", path, json=payload)
+        return await self._client._request("PATCH", path, json=payload, model=Message)
 
     async def delete_message(
         self, channel_id: int, message_id: int, reason: Optional[str] = None
-    ) -> ClientResponse:
+    ) -> None:
         """Delete a message.
 
         Parameters
@@ -495,11 +577,6 @@ class ChannelPaths:
             The ID of the message to delete.
         reason : str, optional
             A reason for this action that will be displayed in the audit log, by default None
-
-        Returns
-        -------
-        ClientResponse
-            The response from Discord.
         """
         path = f"/channels/{channel_id}/messages/{message_id}"
 
@@ -515,7 +592,7 @@ class ChannelPaths:
         elif difference >= datetime.timedelta(days=14):
             metadata = "older-than-two-weeks"
 
-        return await self._client._request(
+        await self._client._request(
             "DELETE",
             path,
             headers={"X-Audit-Log-Reason": reason},
@@ -524,29 +601,36 @@ class ChannelPaths:
 
     async def bulk_delete_messages(
         self, channel_id: int, message_ids: List[int], reason: Optional[str] = None
-    ) -> ClientResponse:
-        """Delete multiple messages.
+    ) -> None:
+        """Delete 2 to 100 messages in one request.
+
+        Messages 14 days old or older can't be bulk deleted.
 
         Parameters
         ----------
         channel_id : int
             The ID of the channel the messages are in.
         message_ids : List[int]
-            The IDs of the messages to delete.
+            The IDs of the messages to delete (2-100, no duplicates).
         reason : str, optional
             A reason for this action that will be displayed in the audit log, by default None
 
-        Returns
-        -------
-        ClientResponse
-            The response from Discord.
+        Raises
+        ------
+        OldMessageID
+            A message is 14 days old or older.
+        InvalidParams
+            Fewer than 2 or more than 100 IDs were given.
         """
         helpers.check_bulk_delete_ids(message_ids)
+        # Discord answers 400 outside this range; use delete_message for one.
+        if not 2 <= len(message_ids) <= 100:
+            raise InvalidParams("message_ids must contain between 2 and 100 IDs")
         path = f"/channels/{channel_id}/messages/bulk-delete"
         payload = {
             "messages": message_ids,
         }
-        return await self._client._request(
+        await self._client._request(
             "POST", path, json=payload, headers={"X-Audit-Log-Reason": reason}
         )
 
@@ -558,7 +642,7 @@ class ChannelPaths:
         deny: str,
         type: int,
         reason: Optional[str] = None,
-    ) -> ClientResponse:
+    ) -> None:
         """Edit the channel permission overwrites for a user or role in a channel.
 
         Parameters
@@ -568,27 +652,24 @@ class ChannelPaths:
         overwrite_id : int
             The ID of the user or role to edit permissions for.
         allow : str
-            The bitwise value of all allowed permissions.
+            The bitwise value of all allowed permissions, as a string.
         deny : str
-            The bitwise value of all disallowed permissions.
+            The bitwise value of all disallowed permissions, as a string.
         type : int
             0 for a role or 1 for a member
         reason : str, optional
             A reason for this action that will be displayed in the audit log, by default None
-
-        Returns
-        -------
-        ClientResponse
-            The response from Discord.
         """
         path = f"/channels/{channel_id}/permissions/{overwrite_id}"
         payload = {"allow": allow, "deny": deny, "type": type}
-        return await self._client._request(
+        await self._client._request(
             "PUT", path, json=payload, headers={"X-Audit-Log-Reason": reason}
         )
 
-    async def get_channel_invites(self, channel_id: int) -> ClientResponse:
+    async def get_channel_invites(self, channel_id: int) -> List[Invite]:
         """Get a list of invites for a channel.
+
+        Needs the MANAGE_CHANNELS permission.
 
         Parameters
         ----------
@@ -597,11 +678,11 @@ class ChannelPaths:
 
         Returns
         -------
-        ClientResponse
-            A list of invite objects
+        List[Invite]
+            The channel's invites, including their metadata (uses and so on).
         """
         path = f"/channels/{channel_id}/invites"
-        return await self._client._request("GET", path)
+        return await self._client._request("GET", path, model=Invite, many=True)
 
     async def create_channel_invite(
         self,
@@ -615,7 +696,8 @@ class ChannelPaths:
         target_type: Optional[int] = None,
         target_user_id: Optional[int] = None,
         target_application_id: Optional[int] = None,
-    ) -> ClientResponse:
+        role_ids: Optional[List[int]] = None,
+    ) -> Invite:
         """Create a new invite for a channel.
 
         Parameters
@@ -625,27 +707,45 @@ class ChannelPaths:
         reason : str, optional
             A reason for this action that will be displayed in the audit log, by default None
         max_age : int, optional
-            Duration of invite in seconds before expiry, by default 0
+            Seconds until the invite expires (0-604800, 0 for never), by
+            default 0. Note this differs from Discord's own default of 86400
+            (24 hours).
         max_uses : int, optional
-            Max number of uses or 0 for unlimited, by default 0
+            Max number of uses (0-100, 0 for unlimited), by default 0
         temporary : bool, optional
             Whether this invite only grants temporary membership, by default False
         unique : bool, optional
             If true, don't try to reuse a similar invite, by default True
         target_type : int, optional
-            The type of target for this voice channel invite, by default None
+            The type of target for this voice channel invite (1 stream,
+            2 embedded application), by default None
         target_user_id : int, optional
             The id of the user whose stream to display for this invite, by default None
         target_application_id : int, optional
             The id of the embedded application to open for this invite, by default None
+        role_ids : List[int], optional
+            Roles to give users who join with this invite. Needs
+            MANAGE_ROLES, and the roles can't have more permissions than
+            the creator, by default None
 
         Returns
         -------
-        ClientResponse
-            An invite object.
+        Invite
+            The new invite.
+
+        Raises
+        ------
+        InvalidParams
+            max_age is not between 0 and 604800, or max_uses is not between
+            0 and 100.
         """
+        # Ranges from Discord's docs: up to 7 days and up to 100 uses.
+        if not 0 <= max_age <= 604800:
+            raise InvalidParams("max_age must be between 0 and 604800")
+        if not 0 <= max_uses <= 100:
+            raise InvalidParams("max_uses must be between 0 and 100")
         path = f"/channels/{channel_id}/invites"
-        payload = {
+        payload: Dict[str, Any] = {
             "max_age": max_age,
             "max_uses": max_uses,
             "temporary": temporary,
@@ -661,13 +761,20 @@ class ChannelPaths:
         if target_application_id:
             payload["target_application_id"] = str(target_application_id)
 
+        if role_ids is not None:
+            payload["role_ids"] = role_ids
+
         return await self._client._request(
-            "POST", path, json=payload, headers={"X-Audit-Log-Reason": reason}
+            "POST",
+            path,
+            json=payload,
+            headers={"X-Audit-Log-Reason": reason},
+            model=Invite,
         )
 
     async def delete_channel_permissions(
         self, channel_id: int, overwrite_id: int, reason: Optional[str] = None
-    ) -> ClientResponse:
+    ) -> None:
         """Delete a channel permission overwrite for a user or role in a channel.
 
         Parameters
@@ -678,21 +785,18 @@ class ChannelPaths:
             The ID of the user or role to delete permissions for.
         reason : str, optional
             A reason for this action that will be displayed in the audit log, by default None
-
-        Returns
-        -------
-        ClientResponse
-            The response from Discord.
         """
         path = f"/channels/{channel_id}/permissions/{overwrite_id}"
-        return await self._client._request(
+        await self._client._request(
             "DELETE", path, headers={"X-Audit-Log-Reason": reason}
         )
 
     async def follow_news_channel(
         self, channel_id: int, webhook_channel_id: int, reason: Optional[str] = None
-    ) -> ClientResponse:
-        """Follow a News Channel to send messages to a target channel.
+    ) -> FollowedChannel:
+        """Follow an announcement channel to send its messages to a target channel.
+
+        Needs the MANAGE_WEBHOOKS permission in the target channel.
 
         Parameters
         ----------
@@ -705,53 +809,86 @@ class ChannelPaths:
 
         Returns
         -------
-        ClientResponse
-            The response from Discord.
+        FollowedChannel
+            The followed channel and the webhook created in the target channel.
         """
         path = f"/channels/{channel_id}/followers"
         payload = {
             "webhook_channel_id": webhook_channel_id,
         }
         return await self._client._request(
-            "POST", path, json=payload, headers={"X-Audit-Log-Reason": reason}
+            "POST",
+            path,
+            json=payload,
+            headers={"X-Audit-Log-Reason": reason},
+            model=FollowedChannel,
         )
 
-    async def start_typing(self, channel_id: int) -> ClientResponse:
+    async def start_typing(self, channel_id: int) -> None:
         """Post a typing indicator for the specified channel.
+
+        The indicator stops after 10 seconds or when a message is sent.
+        Discord suggests bots only use this for commands that take a while.
 
         Parameters
         ----------
         channel_id : int
             The ID of the channel to start the typing indicator in.
-
-        Returns
-        -------
-        ClientResponse
-            The response from Discord.
         """
         path = f"/channels/{channel_id}/typing"
-        return await self._client._request("POST", path)
+        await self._client._request("POST", path)
 
-    async def get_pinned_messages(self, channel_id: int) -> ClientResponse:
-        """Get a list of pinned messages in a channel.
+    async def get_pinned_messages(
+        self,
+        channel_id: int,
+        before: Optional[Timestamp] = None,
+        limit: Optional[int] = None,
+    ) -> MessagePins:
+        """Get a page of the pinned messages in a channel, newest pin first.
+
+        Uses ``GET /channels/{id}/messages/pins``; the old
+        ``GET /channels/{id}/pins`` is deprecated by Discord.
 
         Parameters
         ----------
         channel_id : int
             The ID of the channel to get pinned messages for.
+        before : datetime.datetime or str, optional
+            Only return pins made before this time (an ISO 8601 string if a
+            str). Pass the last item's ``pinned_at`` to get the next page,
+            by default None
+        limit : int, optional
+            Max number of pins to return (1-50). Discord uses 50 if not
+            given, by default None
 
         Returns
         -------
-        ClientResponse
-            A list of message objects.
+        MessagePins
+            The pins, and whether there are more.
+
+        Raises
+        ------
+        InvalidParams
+            The limit is not between 1 and 50.
         """
-        path = f"/channels/{channel_id}/pins"
-        return await self._client._request("GET", path)
+        if limit is not None and not 1 <= limit <= 50:
+            raise InvalidParams("limit must be between 1 and 50")
+        path = f"/channels/{channel_id}/messages/pins"
+        params: Dict[str, Any] = {}
+        if before is not None:
+            params["before"] = _iso8601(before)
+        if limit is not None:
+            params["limit"] = limit
+        return await self._client._request(
+            "GET", path, params=params, model=MessagePins
+        )
 
     async def pin_message(
         self, channel_id: int, message_id: int, reason: Optional[str] = None
-    ) -> ClientResponse:
+    ) -> None:
         """Pin a message in a channel.
+
+        Needs the PIN_MESSAGES permission.
 
         Parameters
         ----------
@@ -761,21 +898,19 @@ class ChannelPaths:
             The ID of the message to pin.
         reason : str, optional
             A reason for this action that will be displayed in the audit log, by default None
-
-        Returns
-        -------
-        ClientResponse
-            The response from Discord.
         """
-        path = f"/channels/{channel_id}/pins/{message_id}"
-        return await self._client._request(
+        # The old /channels/{id}/pins/{message_id} path is deprecated.
+        path = f"/channels/{channel_id}/messages/pins/{message_id}"
+        await self._client._request(
             "PUT", path, headers={"X-Audit-Log-Reason": reason}
         )
 
     async def unpin_message(
         self, channel_id: int, message_id: int, reason: Optional[str] = None
-    ) -> ClientResponse:
+    ) -> None:
         """Unpin a message in a channel.
+
+        Needs the PIN_MESSAGES permission.
 
         Parameters
         ----------
@@ -785,14 +920,10 @@ class ChannelPaths:
             The ID of the message to unpin.
         reason : str, optional
             A reason for this action that will be displayed in the audit log, by default None
-
-        Returns
-        -------
-        ClientResponse
-            The response from Discord.
         """
-        path = f"/channels/{channel_id}/pins/{message_id}"
-        return await self._client._request(
+        # The old /channels/{id}/pins/{message_id} path is deprecated.
+        path = f"/channels/{channel_id}/messages/pins/{message_id}"
+        await self._client._request(
             "DELETE", path, headers={"X-Audit-Log-Reason": reason}
         )
 
@@ -802,8 +933,8 @@ class ChannelPaths:
         user_id: int,
         access_token: str,
         nickname: Optional[str] = None,
-    ) -> ClientResponse:
-        """Adds a recipient to a Group DM using their access token.
+    ) -> None:
+        """Add a recipient to a Group DM using their access token.
 
         Parameters
         ----------
@@ -812,23 +943,18 @@ class ChannelPaths:
         user_id : int
             The ID of the user to add as a recipient.
         access_token : str
-            Access token of a user.
+            OAuth2 access token of the user, granted with the ``gdm.join`` scope.
         nickname : str, optional
             Nickname of the user being added, by default None
-
-        Returns
-        -------
-        ClientResponse
-            The response from Discord.
         """
         path = f"/channels/{channel_id}/recipients/{user_id}"
-        payload = {"access_token": access_token, "nick": nickname}
-        return await self._client._request("PUT", path, json=payload)
+        payload: Dict[str, Any] = {"access_token": access_token}
+        if nickname is not None:
+            payload["nick"] = nickname
+        await self._client._request("PUT", path, json=payload)
 
-    async def remove_group_recipient(
-        self, channel_id: int, user_id: int
-    ) -> ClientResponse:
-        """Removes a recipient from a Group DM.
+    async def remove_group_recipient(self, channel_id: int, user_id: int) -> None:
+        """Remove a recipient from a Group DM.
 
         Parameters
         ----------
@@ -836,14 +962,9 @@ class ChannelPaths:
             The ID of the channel to remove the recipient from.
         user_id : int
             The ID of the user to remove as a recipient.
-
-        Returns
-        -------
-        ClientResponse
-            The response from Discord.
         """
         path = f"/channels/{channel_id}/recipients/{user_id}"
-        return await self._client._request("DELETE", path)
+        await self._client._request("DELETE", path)
 
     async def start_thread_from_message(
         self,
@@ -851,11 +972,14 @@ class ChannelPaths:
         message_id: int,
         *,
         name: str,
-        auto_archive_duration: int,
-        rate_limit_per_user: int,
+        auto_archive_duration: Optional[int] = None,
+        rate_limit_per_user: Optional[int] = None,
         reason: Optional[str] = None,
-    ) -> ClientResponse:
-        """Creates a new thread from an existing message.
+    ) -> Channel:
+        """Create a new thread from an existing message.
+
+        Not available in forum or media channels; use
+        :meth:`start_thread_in_forum` there.
 
         Parameters
         ----------
@@ -865,27 +989,34 @@ class ChannelPaths:
             The ID of the message to start the thread from.
         name : str
             1-100 character channel name.
-        auto_archive_duration : int
-            Duration in minutes to automatically archive the thread after recent activity.
-        rate_limit_per_user : int
-            Amount of seconds a user has to wait before sending another message.
+        auto_archive_duration : int, optional
+            Minutes of inactivity before the thread is archived: 60, 1440,
+            4320 or 10080. Discord uses the channel's default if not given,
+            by default None
+        rate_limit_per_user : int, optional
+            Seconds a user has to wait before sending another message
+            (0-21600), by default None
         reason : str, optional
             A reason for this action that will be displayed in the audit log, by default None
 
         Returns
         -------
-        ClientResponse
-            A channel object.
+        Channel
+            The new thread.
         """
         path = f"/channels/{channel_id}/messages/{message_id}/threads"
-        payload = {
-            "name": name,
-            "auto_archive_duration": auto_archive_duration,
-            "rate_limit_per_user": rate_limit_per_user,
-        }
+        payload: Dict[str, Any] = {"name": name}
+        if auto_archive_duration is not None:
+            payload["auto_archive_duration"] = auto_archive_duration
+        if rate_limit_per_user is not None:
+            payload["rate_limit_per_user"] = rate_limit_per_user
 
         return await self._client._request(
-            "POST", path, json=payload, headers={"X-Audit-Log-Reason": reason}
+            "POST",
+            path,
+            json=payload,
+            headers={"X-Audit-Log-Reason": reason},
+            model=Channel,
         )
 
     async def start_thread_without_message(
@@ -897,8 +1028,8 @@ class ChannelPaths:
         invitable: bool = True,
         rate_limit_per_user: Optional[int] = None,
         reason: Optional[str] = None,
-    ) -> ClientResponse:
-        """Creates a new thread.
+    ) -> Channel:
+        """Create a new thread that isn't attached to a message.
 
         Parameters
         ----------
@@ -907,32 +1038,41 @@ class ChannelPaths:
         name : str
             1-100 character channel name.
         auto_archive_duration : int
-            Duration in minutes to automatically archive the thread after recent activity.
+            Minutes of inactivity before the thread is archived: 60, 1440,
+            4320 or 10080.
         type : int
-            The type of thread to create.
+            The type of thread to create: 10 announcement, 11 public or
+            12 private thread.
         invitable : bool, optional
-            Whether non-moderators can add other non-moderators to a thread, by default True
+            Whether non-moderators can add other non-moderators to a thread.
+            Only used for private threads, by default True
         rate_limit_per_user : int, optional
-            Amount of seconds a user has to wait before sending another message, by default None
+            Seconds a user has to wait before sending another message
+            (0-21600), by default None
         reason : str, optional
             A reason for this action that will be displayed in the audit log, by default None
 
         Returns
         -------
-        ClientResponse
-            A channel object.
+        Channel
+            The new thread.
         """
         path = f"/channels/{channel_id}/threads"
-        payload = {
+        payload: Dict[str, Any] = {
             "name": name,
             "auto_archive_duration": auto_archive_duration,
             "type": type,
             "invitable": invitable,
-            "rate_limit_per_user": rate_limit_per_user,
         }
+        if rate_limit_per_user is not None:
+            payload["rate_limit_per_user"] = rate_limit_per_user
 
         return await self._client._request(
-            "POST", path, json=payload, headers={"X-Audit-Log-Reason": reason}
+            "POST",
+            path,
+            json=payload,
+            headers={"X-Audit-Log-Reason": reason},
+            model=Channel,
         )
 
     async def start_thread_in_forum(
@@ -943,28 +1083,36 @@ class ChannelPaths:
         message: dict,
         rate_limit_per_user: Optional[int] = None,
         reason: Optional[str] = None,
-    ) -> ClientResponse:
-        """Creates a new thread in a forum channel.
+        applied_tags: Optional[List[int]] = None,
+    ) -> Channel:
+        """Create a new thread (a post) in a forum or media channel.
 
         Parameters
         ----------
         channel_id : int
             The ID of the channel to start the thread in.
         name : str
-            1-100 character channel name.
+            1-100 character channel name. Longer names are cut to 100.
         auto_archive_duration : int
-            Duration in minutes to automatically archive the thread after recent activity. 60, 1440, 4320 or 10080.
+            Minutes of inactivity before the thread is archived: 60, 1440,
+            4320 or 10080.
+        message : dict
+            The first message of the post: ``content``, ``embeds``,
+            ``allowed_mentions``, ``components``, ``sticker_ids``,
+            ``attachments`` and ``flags``. Other keys are dropped.
         rate_limit_per_user : int, optional
-            Amount of seconds a user has to wait before sending another message (0-21600), by default None
+            Seconds a user has to wait before sending another message
+            (0-21600), by default None
         reason : str, optional
             A reason for this action that will be displayed in the audit log, by default None
-        message : Any
-            Params for a message to send in the thread.
+        applied_tags : List[int], optional
+            IDs of the channel's tags to apply to the post, by default None
 
         Returns
         -------
-        ClientResponse
-            A channel object, with a nested message object.
+        Channel
+            The new thread. Its :attr:`~discord_limits.objects.Channel.message`
+            holds the thread's first message.
 
         Raises
         ------
@@ -972,13 +1120,13 @@ class ChannelPaths:
             Invalid params were given.
         """
         path = f"/channels/{channel_id}/threads"
-        if (
-            message.get("content") is None
-            and message.get("embeds") is None
-            and message.get("sticker_ids") is None
+        if all(
+            message.get(k) is None
+            for k in ("content", "embeds", "sticker_ids", "components")
         ):
             raise InvalidParams(
-                "content, embeds or sticker_ids must be provided for the message"
+                "content, embeds, sticker_ids or components must be provided "
+                "for the message"
             )
         if auto_archive_duration not in (60, 1440, 4320, 10080):
             raise InvalidParams(
@@ -994,38 +1142,43 @@ class ChannelPaths:
             "allowed_mentions",
             "components",
             "sticker_ids",
+            "attachments",
+            "flags",
         )
-        payload = {
+        payload: Dict[str, Any] = {
             "name": name[:100],
             "auto_archive_duration": auto_archive_duration,
         }
         if rate_limit_per_user is not None:
             payload["rate_limit_per_user"] = rate_limit_per_user
+        if applied_tags is not None:
+            payload["applied_tags"] = applied_tags
         payload["message"] = {
             k: v for k, v in message.items() if k in valid_message_keys
         }
         return await self._client._request(
-            "POST", path, json=payload, headers={"X-Audit-Log-Reason": reason}
+            "POST",
+            path,
+            json=payload,
+            headers={"X-Audit-Log-Reason": reason},
+            model=Channel,
         )
 
-    async def join_thread(self, channel_id: int) -> ClientResponse:
-        """Adds the current user to a thread.
+    async def join_thread(self, channel_id: int) -> None:
+        """Add the current user to a thread.
+
+        The thread must not be archived.
 
         Parameters
         ----------
         channel_id : int
             The ID of the thread to join.
-
-        Returns
-        -------
-        ClientResponse
-            The response from Discord.
         """
         path = f"/channels/{channel_id}/thread-members/@me"
-        return await self._client._request("PUT", path)
+        await self._client._request("PUT", path)
 
-    async def add_user_to_thread(self, channel_id: int, user_id: int) -> ClientResponse:
-        """Adds another member to a thread.
+    async def add_user_to_thread(self, channel_id: int, user_id: int) -> None:
+        """Add another member to a thread.
 
         Parameters
         ----------
@@ -1033,35 +1186,25 @@ class ChannelPaths:
             The ID of the thread to add a user to.
         user_id : int
             The ID of the user to add to the thread.
-
-        Returns
-        -------
-        ClientResponse
-            The response from Discord.
         """
         path = f"/channels/{channel_id}/thread-members/{user_id}"
-        return await self._client._request("PUT", path)
+        await self._client._request("PUT", path)
 
-    async def leave_thread(self, channel_id: int) -> ClientResponse:
-        """Removes the current user from a thread.
+    async def leave_thread(self, channel_id: int) -> None:
+        """Remove the current user from a thread.
 
         Parameters
         ----------
         channel_id : int
             The ID of the thread to leave.
-
-        Returns
-        -------
-        ClientResponse
-            The response from Discord.
         """
         path = f"/channels/{channel_id}/thread-members/@me"
-        return await self._client._request("DELETE", path)
+        await self._client._request("DELETE", path)
 
-    async def remove_user_from_thread(
-        self, channel_id: int, user_id: int
-    ) -> ClientResponse:
-        """Removes a member from a thread.
+    async def remove_user_from_thread(self, channel_id: int, user_id: int) -> None:
+        """Remove a member from a thread.
+
+        Needs MANAGE_THREADS, or to be the creator of a private thread.
 
         Parameters
         ----------
@@ -1069,17 +1212,16 @@ class ChannelPaths:
             The ID of the thread to remove a user from.
         user_id : int
             The ID of the user to remove from the thread.
-
-        Returns
-        -------
-        ClientResponse
-            The response from Discord.
         """
         path = f"/channels/{channel_id}/thread-members/{user_id}"
-        return await self._client._request("DELETE", path)
+        await self._client._request("DELETE", path)
 
-    async def get_thread_member(self, channel_id: int, user_id: int) -> ClientResponse:
-        """Gets a thread member.
+    async def get_thread_member(
+        self, channel_id: int, user_id: int, with_member: Optional[bool] = None
+    ) -> ThreadMember:
+        """Get a thread member.
+
+        Discord answers 404 if the user is not in the thread.
 
         Parameters
         ----------
@@ -1087,110 +1229,169 @@ class ChannelPaths:
             The ID of the thread to get a member from.
         user_id : int
             The ID of the user to get from the thread.
+        with_member : bool, optional
+            Whether to include the guild member object as ``member``,
+            by default None
 
         Returns
         -------
-        ClientResponse
-            A thread member object.
+        ThreadMember
+            The thread member.
         """
         path = f"/channels/{channel_id}/thread-members/{user_id}"
-        return await self._client._request("GET", path)
+        params: Dict[str, Any] = {}
+        if with_member is not None:
+            params["with_member"] = with_member
+        return await self._client._request(
+            "GET", path, params=params, model=ThreadMember
+        )
 
-    async def get_thread_members(self, channel_id: int) -> ClientResponse:
-        """Gets all thread members.
+    async def get_thread_members(
+        self,
+        channel_id: int,
+        with_member: Optional[bool] = None,
+        after: Optional[int] = None,
+        limit: Optional[int] = None,
+    ) -> List[ThreadMember]:
+        """Get the members of a thread.
+
+        Needs the GUILD_MEMBERS privileged intent. Results are only paged
+        (``after``/``limit``) when ``with_member`` is True.
 
         Parameters
         ----------
         channel_id : int
             The ID of the thread to get members from.
+        with_member : bool, optional
+            Whether to include each guild member object as ``member``,
+            by default None
+        after : int, optional
+            Get thread members after this user ID, by default None
+        limit : int, optional
+            Max number of thread members to return (1-100). Discord uses 100
+            if not given, by default None
 
         Returns
         -------
-        ClientResponse
-            A list of thread member objects.
+        List[ThreadMember]
+            The thread's members.
+
+        Raises
+        ------
+        InvalidParams
+            The limit is not between 1 and 100.
         """
+        if limit is not None and not 1 <= limit <= 100:
+            raise InvalidParams("limit must be between 1 and 100")
         path = f"/channels/{channel_id}/thread-members"
-        return await self._client._request("GET", path)
+        params: Dict[str, Any] = {}
+        if with_member is not None:
+            params["with_member"] = with_member
+        if after is not None:
+            params["after"] = after
+        if limit is not None:
+            params["limit"] = limit
+        return await self._client._request(
+            "GET", path, params=params, model=ThreadMember, many=True
+        )
 
     async def get_public_archived_threads(
         self,
         channel_id: int,
-        before: Optional[ISO8601_timestamp] = None,
+        before: Optional[Timestamp] = None,
         limit: int = 50,
-    ) -> ClientResponse:
-        """Returns archived threads in the channel that are public.
+    ) -> ThreadList:
+        """Get the archived public threads in a channel, newest archive first.
+
+        Needs the READ_MESSAGE_HISTORY permission.
 
         Parameters
         ----------
         channel_id : int
             The ID of the channel to get archived threads from.
-        before : ISO8601_timestamp, optional
-            Returns threads before this timestamp, by default None
+        before : datetime.datetime or str, optional
+            Only return threads archived before this time (an ISO 8601
+            string if a str), by default None
         limit : int, optional
-            Optional maximum number of threads to return, by default 50
+            Max number of threads to return, by default 50
 
         Returns
         -------
-        ClientResponse
-            A list of archived threads in the channel that are public.
+        ThreadList
+            The threads, the current user's thread members for any of them
+            they've joined, and whether there are more.
         """
         path = f"/channels/{channel_id}/threads/archived/public"
 
-        params = {}
+        params: Dict[str, Any] = {}
         if before:
-            params["before"] = before
+            params["before"] = _iso8601(before)
         params["limit"] = limit
-        return await self._client._request("GET", path, params=params)
+        return await self._client._request(
+            "GET", path, params=params, model=ThreadList
+        )
 
     async def get_private_archived_threads(
-        self, channel_id: int, before: Optional[ISO8601_timestamp] = None, limit=50
-    ) -> ClientResponse:
-        """Returns archived threads in the channel that are private.
+        self, channel_id: int, before: Optional[Timestamp] = None, limit: int = 50
+    ) -> ThreadList:
+        """Get the archived private threads in a channel, newest archive first.
+
+        Needs the READ_MESSAGE_HISTORY and MANAGE_THREADS permissions.
 
         Parameters
         ----------
         channel_id : int
             The ID of the channel to get archived threads from.
-        before : ISO8601_timestamp, optional
-            Returns threads before this timestamp, by default None
+        before : datetime.datetime or str, optional
+            Only return threads archived before this time (an ISO 8601
+            string if a str), by default None
         limit : int, optional
-            Optional maximum number of threads to return, by default 50
+            Max number of threads to return, by default 50
 
         Returns
         -------
-        ClientResponse
-            A list of archived threads in the channel that are private.
+        ThreadList
+            The threads, the current user's thread members for any of them
+            they've joined, and whether there are more.
         """
         path = f"/channels/{channel_id}/threads/archived/private"
 
-        params = {}
+        params: Dict[str, Any] = {}
         if before:
-            params["before"] = before
+            params["before"] = _iso8601(before)
         params["limit"] = limit
-        return await self._client._request("GET", path, params=params)
+        return await self._client._request(
+            "GET", path, params=params, model=ThreadList
+        )
 
     async def get_joined_private_archived_threads(
         self, channel_id: int, before: Optional[int] = None, limit: int = 50
-    ) -> ClientResponse:
-        """Returns archived joined threads in the channel that are private.
+    ) -> ThreadList:
+        """Get the archived private threads in a channel that the current user has joined.
+
+        Sorted by thread ID, newest first. Unlike the other archived-thread
+        listings, ``before`` is a thread ID here, not a timestamp.
 
         Parameters
         ----------
         channel_id : int
             The ID of the channel to get joined archived threads from.
         before : int, optional
-            Returns threads before this id, by default None
+            Only return threads with an ID lower than this, by default None
         limit : int, optional
-            Optional maximum number of threads to return, by default 50
+            Max number of threads to return, by default 50
 
         Returns
         -------
-        ClientResponse
-            A list of archived joined threads in the channel that are private.
+        ThreadList
+            The threads, the current user's thread members for them, and
+            whether there are more.
         """
         path = f"/channels/{channel_id}/users/@me/threads/archived/private"
-        params = {}
+        params: Dict[str, Any] = {}
         if before:
             params["before"] = before
         params["limit"] = limit
-        return await self._client._request("GET", path, params=params)
+        return await self._client._request(
+            "GET", path, params=params, model=ThreadList
+        )

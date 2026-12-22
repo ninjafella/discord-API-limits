@@ -104,12 +104,14 @@ async def test_ban_validates_range(capture_client):
 
 async def test_prune_members_include_roles_is_array(capture_client):
     client, calls = capture_client
+    calls.reply = {"pruned": 0}  # the methods unwrap "pruned"
     await client.guild.prune_members(1, roles=[10, 20])
     assert calls[-1]["json"]["include_roles"] == [10, 20]
 
 
 async def test_estimate_pruned_members_include_roles_comma_joined(capture_client):
     client, calls = capture_client
+    calls.reply = {"pruned": 0}  # the methods unwrap "pruned"
     await client.guild.estimate_pruned_members(1, roles=[10, 20])
     assert calls[-1]["params"]["include_roles"] == "10,20"
 

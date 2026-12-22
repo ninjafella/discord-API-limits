@@ -1,13 +1,14 @@
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING, Any, Dict, Optional
 
-from aiohttp import ClientResponse
+from discord_limits.objects import Invite
 
 if TYPE_CHECKING:
     from discord_limits import DiscordClient
 
 
 class InvitePaths:
-    """
+    """Endpoints for looking up and deleting invites.
+
     Parameters
     ----------
     client : discord_limits.DiscordClient
@@ -24,54 +25,55 @@ class InvitePaths:
         with_counts: bool = True,
         with_expiration: bool = True,
         guild_scheduled_event_id: Optional[int] = None,
-    ) -> ClientResponse:
+    ) -> Invite:
         """Get an invite.
 
         Parameters
         ----------
         invite_id : str
-            The ID of the invite to get.
+            The code of the invite to get.
         with_counts : bool, optional
             Whether the invite should contain approximate member counts, by default True
         with_expiration : bool, optional
-            Whether the invite should contain the expiration date, by default True
+            Deprecated and ignored. Discord no longer documents this query
+            parameter and always includes ``expires_at``. Kept so existing
+            calls keep working, by default True
         guild_scheduled_event_id : int, optional
             The guild scheduled event to include with the invite, by default None
 
         Returns
         -------
-        ClientResponse
-            An invite object.
+        Invite
+            The invite for the given code.
         """
         path = f"/invites/{invite_id}"
-        params = {
-            "with_counts": with_counts,
-            "with_expiration": with_expiration,
-        }
+        # with_expiration is deliberately not sent: see the docstring.
+        params: Dict[str, Any] = {"with_counts": with_counts}
 
-        if guild_scheduled_event_id:
-            params["guild_scheduled_event_id"] = guild_scheduled_event_id  # type: ignore
+        if guild_scheduled_event_id is not None:
+            params["guild_scheduled_event_id"] = guild_scheduled_event_id
 
-        return await self._client._request("GET", path, params=params)
+        return await self._client._request("GET", path, params=params, model=Invite)
 
-    async def delete_invite(
-        self, invite_id: str, reason: Optional[str] = None
-    ) -> ClientResponse:
+    async def delete_invite(self, invite_id: str, reason: Optional[str] = None) -> Invite:
         """Delete an invite.
+
+        Needs ``MANAGE_CHANNELS`` on the invite's channel, or ``MANAGE_GUILD``
+        to delete any invite in the guild.
 
         Parameters
         ----------
         invite_id : str
-            The ID of the invite to delete.
+            The code of the invite to delete.
         reason : str, optional
             A reason for this action that will be displayed in the audit log, by default None
 
         Returns
         -------
-        ClientResponse
-            An invite object.
+        Invite
+            The invite that was deleted.
         """
         path = f"/invites/{invite_id}"
         return await self._client._request(
-            "DELETE", path, headers={"X-Audit-Log-Reason": reason}
+            "DELETE", path, headers={"X-Audit-Log-Reason": reason}, model=Invite
         )
