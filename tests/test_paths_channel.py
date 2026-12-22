@@ -50,8 +50,9 @@ async def test_get_channel_returns_channel(capture_client):
 async def test_edit_and_delete_channel_return_channel(capture_client):
     client, calls = capture_client
     calls.reply = CHANNEL
-    edited = await client.channel.edit_channel(1, name="general", bogus=1)
-    assert calls[-1]["json"] == {"name": "general"}  # unknown key dropped
+    edited = await client.channel.edit_channel(1, name="general", new_field=1)
+    # Every option is sent, so fields Discord adds later work straight away.
+    assert calls[-1]["json"] == {"name": "general", "new_field": 1}
     assert isinstance(edited, Channel)
     deleted = await client.channel.delete_channel(1, reason="why")
     assert calls[-1]["method"] == "DELETE"

@@ -32,7 +32,7 @@ class StagePaths:
             ``topic`` (required, 1-120 characters), ``privacy_level``
             (2 = GUILD_ONLY; 1 = PUBLIC is deprecated),
             ``send_start_notification`` (needs ``MENTION_EVERYONE``) and
-            ``guild_scheduled_event_id``. Other keys are dropped.
+            ``guild_scheduled_event_id``. Every key is sent to Discord as given.
 
         Returns
         -------
@@ -40,14 +40,7 @@ class StagePaths:
             The stage instance that was created.
         """
         path = "/stage-instances"
-        valid_keys = (
-            "channel_id",
-            "topic",
-            "privacy_level",
-            "send_start_notification",
-            "guild_scheduled_event_id",
-        )
-        payload = {k: v for k, v in payload.items() if k in valid_keys}
+        payload = dict(payload)
 
         return await self._client._request(
             "POST",
@@ -86,7 +79,7 @@ class StagePaths:
             A reason for this action that will be displayed in the audit log, by default None
         payload : Any
             The JSON body. Accepted keys: ``topic`` (1-120 characters) and
-            ``privacy_level``. Other keys are dropped.
+            ``privacy_level``. Every key is sent to Discord as given.
 
         Returns
         -------
@@ -94,11 +87,7 @@ class StagePaths:
             The updated stage instance.
         """
         path = f"/stage-instances/{channel_id}"
-        valid_keys = (
-            "topic",
-            "privacy_level",
-        )
-        payload = {k: v for k, v in payload.items() if k in valid_keys}
+        payload = dict(payload)
 
         return await self._client._request(
             "PATCH",

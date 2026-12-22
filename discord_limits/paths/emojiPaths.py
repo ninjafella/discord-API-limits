@@ -1,4 +1,6 @@
-from typing import TYPE_CHECKING, Any, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Union
+
+from discord_limits.file import File, image_data
 
 from discord_limits.objects import Emoji
 
@@ -55,17 +57,57 @@ class EmojiPaths:
         path = f"/guilds/{guild_id}/emojis/{emoji_id}"
         return await self._client._request("GET", path, model=Emoji)
 
-    """
-    async def create_guild_emoji(self, guild_id: int, name, image, *, roles = None, reason: str = None) -> ClientResponse:
-        payload = {
-            'name': name,
-            'image': image,
-            'roles': roles or [],
-        }
+    async def create_guild_emoji(
+        self,
+        guild_id: int,
+        name: str,
+        image: Union[str, bytes, File],
+        *,
+        roles: Optional[List[int]] = None,
+        reason: Optional[str] = None,
+    ) -> Emoji:
+        """Add a custom emoji to a guild.
 
-        r = Route('POST', '/guilds/{guild_id}/emojis', guild_id=guild_id: int)
-        return await self._client._request(r, json=payload, reason=reason)
-    """
+        Needs the ``CREATE_GUILD_EXPRESSIONS`` permission.
+
+        Parameters
+        ----------
+        guild_id : int
+            The ID of the guild to add the emoji to.
+        name : str
+            Name of the emoji (2-32 characters, letters, numbers and
+            underscores).
+        image : str, bytes or File
+            The emoji image, at most 256 KiB. Either a data URI made with
+            :func:`~discord_limits.image_data`, or the image itself as bytes
+            or a :class:`~discord_limits.File`, which is converted for you.
+        roles : List[int], optional
+            Roles allowed to use this emoji. None means everyone, by
+            default None
+        reason : str, optional
+            A reason for this action that will be displayed in the audit log, by default None
+
+        Returns
+        -------
+        Emoji
+            The new emoji.
+        """
+        path = f"/guilds/{guild_id}/emojis"
+        # Discord wants emoji images as a base64 data URI inside the JSON,
+        # not as a multipart upload.
+        if not isinstance(image, str):
+            image = image_data(image)
+        payload: Dict[str, Any] = {"name": name, "image": image}
+        if roles is not None:
+            payload["roles"] = roles
+        return await self._client._request(
+            "POST",
+            path,
+            json=payload,
+            headers={"X-Audit-Log-Reason": reason},
+            model=Emoji,
+        )
+
 
     async def edit_custom_emoji(
         self,

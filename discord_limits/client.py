@@ -28,13 +28,23 @@ For every call, :meth:`DiscordClient._request`:
 """
 
 import asyncio
+import json as _json
 import logging
 import warnings
 from sys import version_info as python_version
 from urllib.parse import quote
-from typing import Any, Dict, Literal, Mapping, Optional, TypeVar, overload
+from typing import (
+    Any,
+    Dict,
+    Literal,
+    Mapping,
+    Optional,
+    Sequence,
+    TypeVar,
+    overload,
+)
 
-from aiohttp import ClientResponse, ClientSession, ContentTypeError
+from aiohttp import ClientResponse, ClientSession, ContentTypeError, FormData
 from aiohttp import __version__ as aiohttp_version
 
 from . import __version__
@@ -46,6 +56,7 @@ from .errors import (
     TooManyRequests,
     _ErrorHandler,
 )
+from .file import File
 from .objects.base import Model
 from .paths import Paths
 from .rate_limits import BucketHandler, ClientRateLimits
@@ -68,6 +79,76 @@ _M = TypeVar("_M", bound=Model)
 # message, or setting a field to the same value). POST isn't on the list: a
 # 502 can come back after Discord has already created the message.
 _RETRYABLE_METHODS = frozenset({"GET", "HEAD", "OPTIONS", "PUT", "PATCH", "DELETE"})
+
+
+def _to_json(value: Any) -> Any:
+    """Replace any models in a request body with their JSON form.
+
+    Parameters
+    ----------
+    value : Any
+        A request body, or part of one.
+
+    Returns
+    -------
+    Any
+        The same structure with every :class:`~discord_limits.objects.Model`
+        replaced by ``model.to_dict()``. Dicts and lists are copied, so the
+        caller's objects are never changed.
+    """
+    if isinstance(value, Model):
+        return value.to_dict()
+    if isinstance(value, dict):
+        return {k: _to_json(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_to_json(v) for v in value]
+    return value
+
+
+def _build_form(
+    payload: Any, files: Sequence[File], form_fields: bool
+) -> FormData:
+    """Build a ``multipart/form-data`` body for an upload.
+
+    Parameters
+    ----------
+    payload : Any
+        The JSON body, or None.
+    files : Sequence of File
+        The files to upload.
+    form_fields : bool
+        Send each key of ``payload`` as a separate form field and the file
+        as ``file`` (sticker uploads), rather than ``payload_json`` and
+        ``files[n]``.
+
+    Returns
+    -------
+    aiohttp.FormData
+        The body, ready to send.
+    """
+    form = FormData()
+    if form_fields:
+        for key, value in (payload or {}).items():
+            if value is not None:
+                form.add_field(key, str(value))
+        file = files[0]
+        form.add_field(
+            "file", file.data, filename=file.filename, content_type=file.content_type
+        )
+        return form
+
+    if payload is not None:
+        form.add_field(
+            "payload_json", _json.dumps(payload), content_type="application/json"
+        )
+    for index, file in enumerate(files):
+        form.add_field(
+            f"files[{index}]",
+            file.data,
+            filename=file.filename,
+            content_type=file.content_type,
+        )
+    return form
 
 
 class RequestMetrics:
@@ -348,6 +429,8 @@ class DiscordClient(Paths):
         json: Optional[JSONDict],
         params: Optional[RequestParams],
         request_headers: RequestHeaders,
+        files: Optional[Sequence[File]] = None,
+        form_fields: bool = False,
     ) -> Any:
         """Make a single HTTP attempt under the bucket and global limits.
 
@@ -366,6 +449,10 @@ class DiscordClient(Paths):
             Query-string parameters, if any.
         request_headers : dict of str to str
             The complete request headers.
+        files : Sequence of File, optional
+            Files to upload as ``multipart/form-data``.
+        form_fields : bool, optional
+            Send ``json``'s keys as separate form fields (sticker uploads).
 
         Returns
         -------
@@ -386,6 +473,18 @@ class DiscordClient(Paths):
         # route's bucket hash, a retry should use the bucket under its real key.
         bucket = self.rate_limits.get_bucket(method, path, metadata)
 
+        # A form body can only be sent once, so build a new one each attempt.
+        # The keyword arguments are the same for both request branches below.
+        body: Dict[str, Any]
+        if files:
+            body = {"data": _build_form(json, files, form_fields)}
+            # aiohttp writes the multipart Content-Type, with its boundary.
+            request_headers = {
+                k: v for k, v in request_headers.items() if k != "Content-Type"
+            }
+        else:
+            body = {"json": json}
+
         # The bucket first, then the global limit. Taking a global slot only
         # once the bucket allows the request means waiting on a busy bucket
         # doesn't use up the global allowance.
@@ -393,14 +492,14 @@ class DiscordClient(Paths):
             if path.startswith("/interactions/"):
                 # Discord exempts interaction endpoints from the global limit.
                 response = await session.request(
-                    method, url, json=json, params=params, headers=request_headers
+                    method, url, params=params, headers=request_headers, **body
                 )
             else:
                 # Wait out a global 429 pause, then take a global slot.
                 await self.rate_limits._wait_global()
                 async with self.rate_limits.global_limiter:
                     response = await session.request(
-                        method, url, json=json, params=params, headers=request_headers
+                        method, url, params=params, headers=request_headers, **body
                     )
             # Checked inside the block so the bucket's limits are recorded
             # before the next waiting request is let in.
@@ -447,6 +546,8 @@ class DiscordClient(Paths):
         params: Optional[RequestParams] = None,
         auth: bool = True,
         metadata: Optional[str] = None,
+        files: Optional[Sequence[File]] = None,
+        form_fields: bool = False,
         model: type[_M],
         many: Literal[False] = False,
     ) -> _M: ...
@@ -462,6 +563,8 @@ class DiscordClient(Paths):
         params: Optional[RequestParams] = None,
         auth: bool = True,
         metadata: Optional[str] = None,
+        files: Optional[Sequence[File]] = None,
+        form_fields: bool = False,
         model: type[_M],
         many: Literal[True],
     ) -> list[_M]: ...
@@ -477,6 +580,8 @@ class DiscordClient(Paths):
         params: Optional[RequestParams] = None,
         auth: bool = True,
         metadata: Optional[str] = None,
+        files: Optional[Sequence[File]] = None,
+        form_fields: bool = False,
         model: None = None,
         many: bool = False,
     ) -> Any: ...
@@ -491,6 +596,8 @@ class DiscordClient(Paths):
         params: Optional[RequestParams] = None,
         auth: bool = True,
         metadata: Optional[str] = None,
+        files: Optional[Sequence[File]] = None,
+        form_fields: bool = False,
         model: Optional[type[Model]] = None,
         many: bool = False,
     ) -> Any:
@@ -520,7 +627,9 @@ class DiscordClient(Paths):
             requires. The mapping is copied, not modified.
         json : dict, list or None, optional
             The JSON body. A few endpoints, such as bulk overwriting
-            application commands, take a JSON array.
+            application commands, take a JSON array. Models anywhere in it
+            (an :class:`~discord_limits.objects.Embed`, say) are turned into
+            JSON with ``to_dict()``.
         params : dict or None, optional
             Query-string parameters. ``bool`` values are sent as ``"true"``
             or ``"false"``.
@@ -529,6 +638,16 @@ class DiscordClient(Paths):
         metadata : str or None, optional
             Extra text that puts otherwise identical requests in different
             buckets.
+        files : Sequence of File, optional
+            Files to upload. The request is then sent as
+            ``multipart/form-data``: the files as ``files[0]``,
+            ``files[1]`` and so on, and ``json`` as the ``payload_json``
+            part. The caller adds the matching ``attachments`` entries to
+            ``json``.
+        form_fields : bool, optional
+            Send each key of ``json`` as its own form field, and the single
+            file as ``file``, instead of using ``payload_json``. Only
+            sticker uploads work this way. Default ``False``.
         model : type of Model or None, optional
             The model to build from the response body. ``None`` (the
             default) returns the decoded JSON unchanged.
@@ -562,6 +681,9 @@ class DiscordClient(Paths):
             raise ClientClosed("This client has been closed. Create a new one.")
 
         await self._ensure_session()
+
+        # Let callers pass models (such as Embed) anywhere in the body.
+        json = _to_json(json)
 
         # Build a fresh dict so the caller's mapping is never changed. Path
         # methods pass optional headers unconditionally (for example
@@ -610,7 +732,14 @@ class DiscordClient(Paths):
                     self.metrics.retries += 1
                 try:
                     data = await self._perform(
-                        method, path, metadata, json, params, request_headers
+                        method,
+                        path,
+                        metadata,
+                        json,
+                        params,
+                        request_headers,
+                        files,
+                        form_fields,
                     )
                 except TooManyRequests as e:
                     # The bucket (or, for a global 429, the whole client) was

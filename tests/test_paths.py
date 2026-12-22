@@ -191,15 +191,16 @@ async def test_app_commands_with_localizations_sent(capture_client):
     assert calls[-1]["params"].get("with_localizations") is True
 
 
-async def test_edit_command_valid_keys_expanded(capture_client):
+async def test_edit_command_sends_every_key(capture_client):
     client, calls = capture_client
     await client.application.edit_global_application_command(
-        1, 2, {"name": "n", "nsfw": True, "default_member_permissions": "8", "bogus": 1}
+        1, 2, {"name": "n", "nsfw": True, "default_member_permissions": "8", "new_field": 1}
     )
     body = calls[-1]["json"]
     assert body["nsfw"] is True
     assert body["default_member_permissions"] == "8"
-    assert "bogus" not in body
+    # Fields Discord adds later go straight through: there's no allowlist.
+    assert body["new_field"] == 1
 
 
 async def test_automod_create_sends_reason(capture_client):

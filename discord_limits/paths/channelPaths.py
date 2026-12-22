@@ -1,12 +1,14 @@
 import datetime
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Union
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Sequence, Union
 from urllib.parse import quote
 
 from discord_limits import helpers
 from discord_limits.errors import InvalidParams
+from discord_limits.file import File, _attachments_for
 
 from ..objects import (
     Channel,
+    Embed,
     FollowedChannel,
     Invite,
     Message,
@@ -84,8 +86,9 @@ class ChannelPaths:
         """Update a channel's settings.
 
         Which options are allowed depends on the channel type (guild channel,
-        group DM or thread); see Discord's "Modify Channel" docs. Unknown
-        options are dropped before the request is sent.
+        group DM or thread); see Discord's "Modify Channel" docs. Every
+        option is sent to Discord as given, so new fields work without a
+        library update.
 
         Parameters
         ----------
@@ -105,33 +108,7 @@ class ChannelPaths:
             The updated channel.
         """
         path = f"/channels/{channel_id}"
-        valid_keys = (
-            "name",
-            "parent_id",
-            "topic",
-            "bitrate",
-            "nsfw",
-            "user_limit",
-            "position",
-            "permission_overwrites",
-            "rate_limit_per_user",
-            "type",
-            "rtc_region",
-            "video_quality_mode",
-            "archived",
-            "auto_archive_duration",
-            "locked",
-            "invitable",
-            "default_auto_archive_duration",
-            "flags",
-            "available_tags",
-            "applied_tags",
-            "default_reaction_emoji",
-            "default_thread_rate_limit_per_user",
-            "default_sort_order",
-            "default_forum_layout",
-        )
-        payload = {k: v for k, v in options.items() if k in valid_keys}
+        payload = dict(options)
         return await self._client._request(
             "PATCH",
             path,
@@ -243,7 +220,7 @@ class ChannelPaths:
         channel_id: int,
         content: Optional[str] = None,
         tts: Optional[bool] = None,
-        embeds: Optional[List[dict]] = None,
+        embeds: Optional[List[Union[Embed, Dict[str, Any]]]] = None,
         allowed_mentions: Optional[dict] = None,
         message_reference: Optional[dict] = None,
         components: Optional[List[dict]] = None,
@@ -253,6 +230,7 @@ class ChannelPaths:
         enforce_nonce: Optional[bool] = None,
         attachments: Optional[List[dict]] = None,
         poll: Optional[dict] = None,
+        files: Optional[Sequence[File]] = None,
     ) -> Message:
         """Post a message to a guild text or DM channel.
 
@@ -264,8 +242,9 @@ class ChannelPaths:
             Message contents (up to 2000 characters), by default None
         tts : bool, optional
             True if this is a TTS message, by default None
-        embeds : List[dict], optional
-            Up to 10 embeds (6000 characters in total), by default None
+        embeds : List[Embed or dict], optional
+            Up to 10 embeds (6000 characters in total), as
+            :class:`~discord_limits.objects.Embed` models or dicts, by default None
         allowed_mentions : dict, optional
             Allowed mentions for the message, by default None
         message_reference : dict, optional
@@ -288,6 +267,9 @@ class ChannelPaths:
             Attachment objects with filename and description, by default None
         poll : dict, optional
             A poll request object, by default None
+        files : Sequence[File], optional
+            Files to upload with the message (see
+            :class:`~discord_limits.File`), by default None
 
         Returns
         -------
@@ -312,11 +294,12 @@ class ChannelPaths:
                 poll,
                 attachments,
                 message_reference,
+                files,
             )
         ):
             raise InvalidParams(
-                "content, embeds, sticker_ids, components, poll, attachments "
-                "or message_reference must be provided"
+                "content, embeds, sticker_ids, components, poll, attachments, "
+                "message_reference or files must be provided"
             )
         path = f"/channels/{channel_id}/messages"
 
@@ -347,7 +330,12 @@ class ChannelPaths:
         if poll is not None:
             payload["poll"] = poll
 
-        return await self._client._request("POST", path, json=payload, model=Message)
+        if files:
+            # Each uploaded file needs a matching attachments entry.
+            payload["attachments"] = _attachments_for(
+                files, payload.get("attachments")
+            )
+        return await self._client._request("POST", path, json=payload, files=files, model=Message)
 
     async def crosspost_message(self, channel_id: int, message_id: int) -> Message:
         """Crosspost a message in an announcement channel to following channels.
@@ -508,11 +496,12 @@ class ChannelPaths:
         channel_id: int,
         message_id: int,
         content: Optional[str] = None,
-        embeds: Optional[List[dict]] = None,
+        embeds: Optional[List[Union[Embed, Dict[str, Any]]]] = None,
         allowed_mentions: Optional[dict] = None,
         components: Optional[List[Any]] = None,
         flags: Optional[int] = None,
         attachments: Optional[List[dict]] = None,
+        files: Optional[Sequence[File]] = None,
     ) -> Message:
         """Edit a previously sent message.
 
@@ -527,8 +516,9 @@ class ChannelPaths:
             The ID of the message to edit.
         content : str, optional
             Message contents (up to 2000 characters), by default None
-        embeds : List[dict], optional
-            Up to 10 embeds, replacing the current ones, by default None
+        embeds : List[Embed or dict], optional
+            Up to 10 embeds, replacing the current ones, as
+            :class:`~discord_limits.objects.Embed` models or dicts, by default None
         allowed_mentions : dict, optional
             Allowed mentions for the message, by default None
         components : List[Any], optional
@@ -540,6 +530,9 @@ class ChannelPaths:
         attachments : List[dict], optional
             Every attachment to keep. Attachments left out are removed,
             by default None
+        files : Sequence[File], optional
+            New files to upload (see :class:`~discord_limits.File`). They are
+            added after ``attachments``, by default None
 
         Returns
         -------
@@ -561,8 +554,15 @@ class ChannelPaths:
             payload["flags"] = flags
         if attachments is not None:
             payload["attachments"] = attachments
+        if files:
+            # Each uploaded file needs a matching attachments entry.
+            payload["attachments"] = _attachments_for(
+                files, payload.get("attachments")
+            )
 
-        return await self._client._request("PATCH", path, json=payload, model=Message)
+        return await self._client._request(
+            "PATCH", path, json=payload, files=files, model=Message
+        )
 
     async def delete_message(
         self, channel_id: int, message_id: int, reason: Optional[str] = None
@@ -1084,6 +1084,7 @@ class ChannelPaths:
         rate_limit_per_user: Optional[int] = None,
         reason: Optional[str] = None,
         applied_tags: Optional[List[int]] = None,
+        files: Optional[Sequence[File]] = None,
     ) -> Channel:
         """Create a new thread (a post) in a forum or media channel.
 
@@ -1099,7 +1100,7 @@ class ChannelPaths:
         message : dict
             The first message of the post: ``content``, ``embeds``,
             ``allowed_mentions``, ``components``, ``sticker_ids``,
-            ``attachments`` and ``flags``. Other keys are dropped.
+            ``attachments`` and ``flags``. Every key is sent to Discord as given.
         rate_limit_per_user : int, optional
             Seconds a user has to wait before sending another message
             (0-21600), by default None
@@ -1107,6 +1108,9 @@ class ChannelPaths:
             A reason for this action that will be displayed in the audit log, by default None
         applied_tags : List[int], optional
             IDs of the channel's tags to apply to the post, by default None
+        files : Sequence[File], optional
+            Files to upload with the first message (see
+            :class:`~discord_limits.File`), by default None
 
         Returns
         -------
@@ -1120,13 +1124,13 @@ class ChannelPaths:
             Invalid params were given.
         """
         path = f"/channels/{channel_id}/threads"
-        if all(
+        if not files and all(
             message.get(k) is None
             for k in ("content", "embeds", "sticker_ids", "components")
         ):
             raise InvalidParams(
-                "content, embeds, sticker_ids or components must be provided "
-                "for the message"
+                "content, embeds, sticker_ids, components or files must be "
+                "provided for the message"
             )
         if auto_archive_duration not in (60, 1440, 4320, 10080):
             raise InvalidParams(
@@ -1136,15 +1140,6 @@ class ChannelPaths:
             0 > rate_limit_per_user or rate_limit_per_user > 21600
         ):
             raise InvalidParams("rate_limit_per_user must be between 0 and 21600")
-        valid_message_keys = (
-            "content",
-            "embeds",
-            "allowed_mentions",
-            "components",
-            "sticker_ids",
-            "attachments",
-            "flags",
-        )
         payload: Dict[str, Any] = {
             "name": name[:100],
             "auto_archive_duration": auto_archive_duration,
@@ -1153,13 +1148,17 @@ class ChannelPaths:
             payload["rate_limit_per_user"] = rate_limit_per_user
         if applied_tags is not None:
             payload["applied_tags"] = applied_tags
-        payload["message"] = {
-            k: v for k, v in message.items() if k in valid_message_keys
-        }
+        payload["message"] = dict(message)
+        if files:
+            # The attachments entries belong to the first message.
+            payload["message"]["attachments"] = _attachments_for(
+                files, payload["message"].get("attachments")
+            )
         return await self._client._request(
             "POST",
             path,
             json=payload,
+            files=files,
             headers={"X-Audit-Log-Reason": reason},
             model=Channel,
         )

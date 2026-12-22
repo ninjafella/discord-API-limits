@@ -1,7 +1,9 @@
-from typing import TYPE_CHECKING, Any, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Sequence, Union
+
+from discord_limits.file import File, _attachments_for
 
 from discord_limits.errors import InvalidParams
-from discord_limits.objects import Message, Webhook
+from discord_limits.objects import Embed, Message, Webhook
 
 if TYPE_CHECKING:
     from discord_limits import DiscordClient
@@ -273,7 +275,7 @@ class WebhookPaths:
         username: Optional[str] = None,
         avatar_url: Optional[str] = None,
         tts: bool = False,
-        embeds: Optional[List[Dict[str, Any]]] = None,
+        embeds: Optional[List[Union[Embed, Dict[str, Any]]]] = None,
         allowed_mentions: Any = None,
         components: Optional[List[Any]] = None,
         flags: Optional[int] = None,
@@ -281,6 +283,7 @@ class WebhookPaths:
         with_components: bool = False,
         applied_tags: Optional[List[int]] = None,
         poll: Optional[Dict[str, Any]] = None,
+        files: Optional[Sequence[File]] = None,
     ) -> Optional[Message]:
         """Send a message through a webhook.
 
@@ -304,8 +307,9 @@ class WebhookPaths:
             Override the default avatar of the webhook, by default None
         tts : bool, optional
             True if this is a TTS message, by default False
-        embeds : List[Dict[str, Any]], optional
-            Embedded rich content (up to 10 embeds), by default None
+        embeds : List[Embed or dict], optional
+            Embedded rich content (up to 10 embeds), as
+            :class:`~discord_limits.objects.Embed` models or dicts, by default None
         allowed_mentions : Any, optional
             Allowed mentions for the message, by default None
         components : List[Any], optional
@@ -325,6 +329,9 @@ class WebhookPaths:
             Tag IDs to apply to a new forum or media thread, by default None
         poll : Dict[str, Any], optional
             A poll request object to attach, by default None
+        files : Sequence[File], optional
+            Files to upload with the message (see
+            :class:`~discord_limits.File`), by default None
 
         Returns
         -------
@@ -346,9 +353,11 @@ class WebhookPaths:
             and components is None
             and poll is None
             and thread_name is None
+            and not files
         ):
             raise InvalidParams(
-                "content, embeds, components, poll or thread_name must be provided"
+                "content, embeds, components, poll, thread_name or files must "
+                "be provided"
             )
 
         # Both query flags default to false on Discord's side, so only send
@@ -386,14 +395,19 @@ class WebhookPaths:
         if poll is not None:
             payload["poll"] = poll
 
+        if files:
+            # Each uploaded file needs a matching attachments entry.
+            payload["attachments"] = _attachments_for(
+                files, payload.get("attachments")
+            )
         if not wait:
             # 204 No Content: there is no message to return.
             await self._client._request(
-                "POST", path, json=payload, params=params, auth=False
+                "POST", path, json=payload, files=files, params=params, auth=False
             )
             return None
         return await self._client._request(
-            "POST", path, json=payload, params=params, auth=False, model=Message
+            "POST", path, json=payload, files=files, params=params, auth=False, model=Message
         )
 
     async def get_webhook_message(
@@ -436,10 +450,12 @@ class WebhookPaths:
         message_id: int,
         thread_id: Optional[int] = None,
         content: Optional[str] = None,
-        embeds: Optional[List[Dict[str, Any]]] = None,
+        embeds: Optional[List[Union[Embed, Dict[str, Any]]]] = None,
         allowed_mentions: Any = None,
         components: Optional[List[Any]] = None,
         with_components: bool = False,
+        attachments: Optional[List[Dict[str, Any]]] = None,
+        files: Optional[Sequence[File]] = None,
     ) -> Message:
         """Edit a message the webhook sent.
 
@@ -455,8 +471,9 @@ class WebhookPaths:
             ID of the thread the message is in, by default None
         content : str, optional
             The message contents (up to 2000 characters), by default None
-        embeds : List[Dict[str, Any]], optional
-            Embedded rich content (up to 10 embeds), by default None
+        embeds : List[Embed or dict], optional
+            Embedded rich content (up to 10 embeds), as
+            :class:`~discord_limits.objects.Embed` models or dicts, by default None
         allowed_mentions : Any, optional
             Allowed mentions for the message, by default None
         components : List[Any], optional
@@ -464,6 +481,13 @@ class WebhookPaths:
         with_components : bool, optional
             Let a webhook that isn't owned by an application send
             non-interactive components, by default False
+        attachments : List[dict], optional
+            The existing attachments to keep, as attachment objects (at
+            least their ``id``). Attachments left out are removed. Leave as
+            None to keep them all, by default None
+        files : Sequence[File], optional
+            Files to upload with the message (see
+            :class:`~discord_limits.File`), by default None
 
         Returns
         -------
@@ -489,8 +513,15 @@ class WebhookPaths:
             payload["allowed_mentions"] = allowed_mentions
         if components is not None:
             payload["components"] = components
+        if attachments is not None:
+            payload["attachments"] = attachments
+        if files:
+            # Each uploaded file needs a matching attachments entry.
+            payload["attachments"] = _attachments_for(
+                files, payload.get("attachments")
+            )
         return await self._client._request(
-            "PATCH", path, json=payload, params=params, auth=False, model=Message
+            "PATCH", path, json=payload, files=files, params=params, auth=False, model=Message
         )
 
     async def delete_webhook_message(

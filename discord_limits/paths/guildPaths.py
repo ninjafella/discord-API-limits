@@ -150,31 +150,8 @@ class GuildPaths:
 
         payload: Dict[str, Any] = {}
 
-        valid_keys = (
-            "name",
-            "region",
-            "verification_level",
-            "default_message_notifications",
-            "explicit_content_filter",
-            "afk_channel_id",
-            "afk_timeout",
-            "owner_id",
-            "system_channel_id",
-            "system_channel_flags",
-            "rules_channel_id",
-            "public_updates_channel_id",
-            "preferred_locale",
-            "features",
-            "description",
-            "premium_progress_bar_enabled",
-            "icon",
-            "banner",
-            "splash",
-            "discovery_splash",
-            "safety_alerts_channel_id",
-        )
         payload.update(
-            {k: v for k, v in options.items() if k in valid_keys and v is not None}
+            {k: v for k, v in options.items() if v is not None}
         )
 
         return await self._client._request(
@@ -239,28 +216,8 @@ class GuildPaths:
             "name": name,
         }
 
-        valid_keys = (
-            "type",
-            "topic",
-            "bitrate",
-            "user_limit",
-            "rate_limit_per_user",
-            "position",
-            "permission_overwrites",
-            "parent_id",
-            "nsfw",
-            "rtc_region",
-            "video_quality_mode",
-            "default_auto_archive_duration",
-            "default_reaction_emoji",
-            "available_tags",
-            "default_sort_order",
-            "default_forum_layout",
-            "default_thread_rate_limit_per_user",
-            "flags",
-        )
         payload.update(
-            {k: v for k, v in options.items() if k in valid_keys and v is not None}
+            {k: v for k, v in options.items() if v is not None}
         )
 
         return await self._client._request(
@@ -1012,17 +969,7 @@ class GuildPaths:
             The updated role.
         """
         path = f"/guilds/{guild_id}/roles/{role_id}"
-        valid_keys = (
-            "name",
-            "permissions",
-            "color",
-            "colors",
-            "hoist",
-            "unicode_emoji",
-            "mentionable",
-            "icon",
-        )
-        payload = {k: v for k, v in fields.items() if k in valid_keys}
+        payload = dict(fields)
         return await self._client._request(
             "PATCH",
             path,
@@ -1515,19 +1462,7 @@ class GuildPaths:
             The new scheduled event.
         """
         path = f"/guilds/{guild_id}/scheduled-events"
-        valid_keys = (
-            "channel_id",
-            "entity_metadata",
-            "name",
-            "privacy_level",
-            "scheduled_start_time",
-            "scheduled_end_time",
-            "description",
-            "entity_type",
-            "image",
-            "recurrence_rule",
-        )
-        payload = {k: v for k, v in payload.items() if k in valid_keys}
+        payload = dict(payload)
 
         return await self._client._request(
             "POST",
@@ -1599,20 +1534,7 @@ class GuildPaths:
             The updated scheduled event.
         """
         path = f"/guilds/{guild_id}/scheduled-events/{guild_scheduled_event_id}"
-        valid_keys = (
-            "channel_id",
-            "entity_metadata",
-            "name",
-            "privacy_level",
-            "scheduled_start_time",
-            "scheduled_end_time",
-            "status",
-            "description",
-            "entity_type",
-            "image",
-            "recurrence_rule",
-        )
-        payload = {k: v for k, v in payload.items() if k in valid_keys}
+        payload = dict(payload)
 
         return await self._client._request(
             "PATCH",

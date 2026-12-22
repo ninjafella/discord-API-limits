@@ -1,5 +1,7 @@
 from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
+from discord_limits.errors import InvalidParams
+from discord_limits.file import File
 from discord_limits.objects import Sticker, StickerPack
 
 if TYPE_CHECKING:
@@ -101,6 +103,71 @@ class StickerPaths:
         """
         path = f"/guilds/{guild_id}/stickers/{sticker_id}"
         return await self._client._request("GET", path, model=Sticker)
+
+    async def create_guild_sticker(
+        self,
+        guild_id: int,
+        name: str,
+        tags: str,
+        file: File,
+        *,
+        description: str = "",
+        reason: Optional[str] = None,
+    ) -> Sticker:
+        """Upload a new sticker to a guild.
+
+        Needs the ``CREATE_GUILD_EXPRESSIONS`` permission.
+
+        Parameters
+        ----------
+        guild_id : int
+            The ID of the guild to add the sticker to.
+        name : str
+            Name of the sticker (2-30 characters).
+        tags : str
+            Autocomplete/suggestion tags (max 200 characters). Discord's
+            client uses the name of a Unicode emoji here, such as
+            ``"smile"``.
+        file : File
+            The sticker image: PNG, APNG, GIF or Lottie JSON, at most
+            512 KiB (see :class:`~discord_limits.File`).
+        description : str, optional
+            Description of the sticker: empty, or 2-100 characters, by
+            default ""
+        reason : str, optional
+            A reason for this action that will be displayed in the audit log, by default None
+
+        Returns
+        -------
+        Sticker
+            The new sticker.
+
+        Raises
+        ------
+        InvalidParams
+            If ``name``, ``description`` or ``tags`` is the wrong length.
+        """
+        # Check the lengths here for a clear error instead of a 400.
+        if not 2 <= len(name) <= 30:
+            raise InvalidParams("name must be between 2 and 30 characters")
+        if description and not 2 <= len(description) <= 100:
+            raise InvalidParams("description must be empty or 2-100 characters")
+        if len(tags) > 200:
+            raise InvalidParams("tags must be at most 200 characters")
+
+        path = f"/guilds/{guild_id}/stickers"
+        # Unlike message uploads, this endpoint takes plain form fields and a
+        # single "file" part rather than payload_json, hence form_fields.
+        fields: Dict[str, Any] = {"name": name, "description": description, "tags": tags}
+        return await self._client._request(
+            "POST",
+            path,
+            json=fields,
+            files=[file],
+            form_fields=True,
+            headers={"X-Audit-Log-Reason": reason},
+            model=Sticker,
+        )
 
     async def modify_guild_sticker(
         self,

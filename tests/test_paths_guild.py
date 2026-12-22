@@ -152,9 +152,9 @@ async def test_create_scheduled_event_accepts_recurrence_rule(capture_client):
     }
     rule = {"start": "2026-01-01T00:00:00+00:00", "frequency": 2, "interval": 1}
     event = await client.guild.create_guild_scheduled_event(
-        1, name="e", recurrence_rule=rule, bogus=1
+        1, name="e", recurrence_rule=rule, new_field=1
     )
-    assert calls[-1]["json"] == {"name": "e", "recurrence_rule": rule}
+    assert calls[-1]["json"] == {"name": "e", "recurrence_rule": rule, "new_field": 1}
     assert calls[-1]["model"] is ScheduledEvent and event.id == 3
 
 

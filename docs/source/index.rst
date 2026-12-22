@@ -15,6 +15,7 @@ temporary server errors are retried with a back-off.
 
    Client<client.rst>
    Models<models.rst>
+   Files and images<files.rst>
    Errors<errors.rst>
    Helpers<helpers.rst>
 

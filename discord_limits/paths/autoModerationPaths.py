@@ -71,7 +71,7 @@ class AutoModerationPaths:
             The JSON body. ``name``, ``event_type``, ``trigger_type`` and
             ``actions`` are required; ``trigger_metadata``, ``enabled``
             (defaults to False), ``exempt_roles`` and ``exempt_channels`` are
-            optional. Other keys are dropped.
+            optional. Every key is sent to Discord as given.
 
         Returns
         -------
@@ -79,17 +79,7 @@ class AutoModerationPaths:
             The rule that was created.
         """
         path = f"/guilds/{guild_id}/auto-moderation/rules"
-        valid_keys = (
-            "name",
-            "event_type",
-            "trigger_type",
-            "trigger_metadata",
-            "actions",
-            "enabled",
-            "exempt_roles",
-            "exempt_channels",
-        )
-        payload = {k: v for k, v in options.items() if k in valid_keys}
+        payload = dict(options)
         return await self._client._request(
             "POST",
             path,
@@ -115,8 +105,8 @@ class AutoModerationPaths:
             The fields to change: ``name``, ``event_type``,
             ``trigger_metadata``, ``actions``, ``enabled``, ``exempt_roles``
             and ``exempt_channels``. A rule's ``trigger_type`` can't be
-            changed after it is created, so it isn't accepted here. Other
-            keys are dropped.
+            changed after it is created, so don't send it here. Every key
+            is sent to Discord as given.
 
         Returns
         -------
@@ -124,16 +114,7 @@ class AutoModerationPaths:
             The updated rule.
         """
         path = f"/guilds/{guild_id}/auto-moderation/rules/{rule_id}"
-        valid_keys = (
-            "name",
-            "event_type",
-            "trigger_metadata",
-            "actions",
-            "enabled",
-            "exempt_roles",
-            "exempt_channels",
-        )
-        payload = {k: v for k, v in options.items() if k in valid_keys}
+        payload = dict(options)
         return await self._client._request(
             "PATCH",
             path,

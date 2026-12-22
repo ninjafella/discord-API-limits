@@ -283,12 +283,13 @@ async def test_stage_instance_create_and_delete(capture_client):
     client, calls = capture_client
     calls.reply = {"id": "1", "guild_id": "2", "channel_id": "3", "topic": "t"}
     stage = await client.stage.create_stage_instance(
-        channel_id=3, topic="t", send_start_notification=True, bogus=1
+        channel_id=3, topic="t", send_start_notification=True, new_field=1
     )
     assert calls[-1]["json"] == {
         "channel_id": 3,
         "topic": "t",
         "send_start_notification": True,
+        "new_field": 1,
     }
     assert isinstance(stage, StageInstance) and stage.topic == "t"
     assert await client.stage.delete_stage_instance(3) is None

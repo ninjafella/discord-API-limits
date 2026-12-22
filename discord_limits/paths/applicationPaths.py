@@ -104,7 +104,7 @@ class ApplicationPaths:
         command_id : int
             The command ID.
         payload : Dict[str, Any]
-            The fields to change. Keys Discord doesn't accept here are dropped.
+            The fields to change. Every key is sent to Discord as given.
             ``dm_permission`` is deprecated (use ``contexts``) and
             ``default_permission`` is deprecated (use
             ``default_member_permissions``).
@@ -115,20 +115,7 @@ class ApplicationPaths:
             The updated command.
         """
         path = f"/applications/{application_id}/commands/{command_id}"
-        valid_keys = (
-            "name",
-            "name_localizations",
-            "description",
-            "description_localizations",
-            "options",
-            "default_member_permissions",
-            "dm_permission",
-            "default_permission",
-            "nsfw",
-            "contexts",
-            "integration_types",
-        )
-        payload = {k: v for k, v in payload.items() if k in valid_keys}
+        payload = dict(payload)
         return await self._client._request(
             "PATCH", path, json=payload, model=ApplicationCommand
         )
@@ -267,7 +254,7 @@ class ApplicationPaths:
         command_id : int
             The command ID.
         payload : Dict[str, Any]
-            The fields to change. Keys Discord doesn't accept here are dropped.
+            The fields to change. Every key is sent to Discord as given.
             ``dm_permission`` is deprecated (use ``contexts``) and
             ``default_permission`` is deprecated (use
             ``default_member_permissions``).
@@ -278,20 +265,7 @@ class ApplicationPaths:
             The updated command.
         """
         path = f"/applications/{application_id}/guilds/{guild_id}/commands/{command_id}"
-        valid_keys = (
-            "name",
-            "name_localizations",
-            "description",
-            "description_localizations",
-            "options",
-            "default_member_permissions",
-            "dm_permission",
-            "default_permission",
-            "nsfw",
-            "contexts",
-            "integration_types",
-        )
-        payload = {k: v for k, v in payload.items() if k in valid_keys}
+        payload = dict(payload)
         return await self._client._request(
             "PATCH", path, json=payload, model=ApplicationCommand
         )

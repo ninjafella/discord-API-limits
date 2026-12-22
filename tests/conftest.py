@@ -80,6 +80,8 @@ def capture_client():
         params=None,
         auth=True,
         metadata=None,
+        files=None,
+        form_fields=False,
         model=None,
         many=False,
     ):
@@ -92,6 +94,8 @@ def capture_client():
                 "params": params,
                 "auth": auth,
                 "metadata": metadata,
+                "files": files,
+                "form_fields": form_fields,
                 "model": model,
                 "many": many,
             }

@@ -11,6 +11,11 @@ client
     :class:`DiscordClient` and its request/rate-limit logic.
 paths
     The endpoint namespaces (``client.channel``, ``client.guild``, ...).
+objects
+    Typed dataclass models of Discord's objects, which every endpoint
+    method returns.
+file
+    :class:`File` for uploads and :func:`image_data` for avatars and icons.
 errors
     Exceptions raised for invalid arguments and HTTP error responses.
 helpers
@@ -29,8 +34,8 @@ Examples
 
     async def main():
         async with DiscordClient("TOKEN") as client:
-            response = await client.user.get_current_user()
-            print(await response.json())
+            me = await client.user.get_current_user()  # a User model
+            print(me.username)
 
     asyncio.run(main())
 """
@@ -42,5 +47,6 @@ __copyright__ = "Copyright 2022-present ninjafella"
 __version__ = "2.0.3"
 
 from .client import DiscordClient
+from .file import File, image_data
 
-__all__ = ["DiscordClient"]
+__all__ = ["DiscordClient", "File", "image_data"]
