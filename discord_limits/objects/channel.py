@@ -7,6 +7,7 @@ import enum
 from dataclasses import field
 from typing import TYPE_CHECKING, Any
 
+from ..flags import Permissions
 from .base import Model, Snowflake, model
 from .user import User
 
@@ -85,16 +86,16 @@ class PermissionOverwrite(Model):
         The ID of the role or member it applies to.
     type : int
         0 if ``id`` is a role, 1 if it's a member.
-    allow : int
-        Permissions explicitly granted, as a bitset.
-    deny : int
-        Permissions explicitly denied, as a bitset.
+    allow : Permissions
+        Permissions explicitly granted (see :class:`~discord_limits.Permissions`).
+    deny : Permissions
+        Permissions explicitly denied.
     """
 
     id: Snowflake
     type: int
-    allow: int = 0
-    deny: int = 0
+    allow: Permissions = Permissions(0)
+    deny: Permissions = Permissions(0)
 
 
 @model
@@ -245,7 +246,7 @@ class Channel(Model):
         The current user's thread membership, if they've joined.
     default_auto_archive_duration : int or None
         Default auto-archive time, in minutes, for new threads.
-    permissions : int or None
+    permissions : Permissions or None
         The invoking user's permissions here. Only set on channels in
         interactions.
     flags : int
@@ -297,7 +298,7 @@ class Channel(Model):
     thread_metadata: ThreadMetadata | None = None
     member: ThreadMember | None = None
     default_auto_archive_duration: int | None = None
-    permissions: int | None = None
+    permissions: Permissions | None = None
     flags: int = 0
     total_message_sent: int | None = None
     available_tags: list[ForumTag] = field(default_factory=list)

@@ -16,6 +16,10 @@ objects
     method returns.
 file
     :class:`File` for uploads and :func:`image_data` for avatars and icons.
+flags
+    The :class:`Intents` and :class:`Permissions` bit flags.
+permissions
+    Working out a member's permissions in a server or channel.
 errors
     Exceptions raised for invalid arguments and HTTP error responses.
 helpers
@@ -48,5 +52,15 @@ __version__ = "2.0.3"
 
 from .client import DiscordClient
 from .file import File, image_data
+from .flags import Intents, Permissions
+from .permissions import base_permissions, channel_permissions
 
-__all__ = ["DiscordClient", "File", "image_data"]
+__all__ = [
+    "DiscordClient",
+    "File",
+    "Intents",
+    "Permissions",
+    "base_permissions",
+    "channel_permissions",
+    "image_data",
+]

@@ -57,6 +57,7 @@ from .errors import (
     _ErrorHandler,
 )
 from .file import File
+from .flags import Permissions
 from .objects.base import Model
 from .paths import Paths
 from .rate_limits import BucketHandler, ClientRateLimits
@@ -93,11 +94,15 @@ def _to_json(value: Any) -> Any:
     -------
     Any
         The same structure with every :class:`~discord_limits.objects.Model`
-        replaced by ``model.to_dict()``. Dicts and lists are copied, so the
+        replaced by ``model.to_dict()`` and every
+        :class:`~discord_limits.Permissions` by its string form. Dicts and lists are copied, so the
         caller's objects are never changed.
     """
     if isinstance(value, Model):
         return value.to_dict()
+    if isinstance(value, Permissions):
+        # Discord expects permission bitsets as strings of digits.
+        return str(int(value))
     if isinstance(value, dict):
         return {k: _to_json(v) for k, v in value.items()}
     if isinstance(value, (list, tuple)):

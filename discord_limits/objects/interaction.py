@@ -6,6 +6,7 @@ import enum
 from dataclasses import field
 from typing import Any
 
+from ..flags import Permissions
 from .base import Model, Snowflake, model
 from .channel import Channel
 from .guild import Member, Role
@@ -209,7 +210,7 @@ class Interaction(Model):
         Always 1.
     message : Message or None
         For components: the message the component is on.
-    app_permissions : int or None
+    app_permissions : Permissions or None
         The bot's permissions in the channel.
     locale : str or None
         The user's language. Not sent for pings.
@@ -239,7 +240,7 @@ class Interaction(Model):
     user: User | None = None
     version: int = 1
     message: Message | None = None
-    app_permissions: int | None = None
+    app_permissions: Permissions | None = None
     locale: str | None = None
     guild_locale: str | None = None
     entitlements: list[dict[str, Any]] = field(default_factory=list)

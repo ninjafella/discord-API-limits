@@ -4,6 +4,7 @@ from urllib.parse import quote
 
 from discord_limits import helpers
 from discord_limits.errors import InvalidParams
+from discord_limits.flags import Permissions
 from discord_limits.file import File, _attachments_for
 
 from ..objects import (
@@ -638,8 +639,8 @@ class ChannelPaths:
         self,
         channel_id: int,
         overwrite_id: int,
-        allow: str,
-        deny: str,
+        allow: Union[Permissions, int, str],
+        deny: Union[Permissions, int, str],
         type: int,
         reason: Optional[str] = None,
     ) -> None:
@@ -651,17 +652,19 @@ class ChannelPaths:
             The ID of the channel to edit permissions for.
         overwrite_id : int
             The ID of the user or role to edit permissions for.
-        allow : str
-            The bitwise value of all allowed permissions, as a string.
-        deny : str
-            The bitwise value of all disallowed permissions, as a string.
+        allow : Permissions, int or str
+            The permissions to allow, as :class:`~discord_limits.Permissions`
+            or a bitset.
+        deny : Permissions, int or str
+            The permissions to deny.
         type : int
             0 for a role or 1 for a member
         reason : str, optional
             A reason for this action that will be displayed in the audit log, by default None
         """
         path = f"/channels/{channel_id}/permissions/{overwrite_id}"
-        payload = {"allow": allow, "deny": deny, "type": type}
+        # Discord takes permission bitsets as strings of digits.
+        payload = {"allow": str(int(allow)), "deny": str(int(deny)), "type": type}
         await self._client._request(
             "PUT", path, json=payload, headers={"X-Audit-Log-Reason": reason}
         )

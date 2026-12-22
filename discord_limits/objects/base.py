@@ -40,6 +40,8 @@ from typing import (
     get_origin,
 )
 
+from ..flags import Permissions
+
 __all__ = ["Model", "ModelError", "Snowflake", "model"]
 
 
@@ -409,6 +411,10 @@ def _make_converter(hint: Any) -> _Converter:
         return _to_datetime
     if issubclass(hint, bool):
         return _identity
+    if issubclass(hint, enum.IntFlag):
+        # Permissions arrive as strings of digits; bits the library doesn't
+        # know yet are kept (IntFlag's default boundary is KEEP).
+        return lambda v: hint(int(v))
     if issubclass(hint, enum.IntEnum):
         return lambda v: _to_enum(hint, v)
     if issubclass(hint, int):
@@ -575,7 +581,11 @@ def _dump(value: Any, *, snowflake: bool = False) -> Any:
     # bool is checked before int: True must stay True, not become "1".
     if isinstance(value, bool):
         return value
-    if isinstance(value, enum.IntEnum):
+    if isinstance(value, Permissions):
+        # Discord sends and expects permission bitsets as strings, because
+        # they no longer fit in a 32-bit integer.
+        return str(int(value))
+    if isinstance(value, (enum.IntEnum, enum.IntFlag)):
         return int(value)
     if snowflake and isinstance(value, int):
         return str(value)

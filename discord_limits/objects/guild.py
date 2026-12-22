@@ -6,6 +6,8 @@ import datetime
 from dataclasses import field
 from typing import Any
 
+from ..flags import Permissions
+from ..permissions import base_permissions, channel_permissions
 from .base import Model, Snowflake, model
 from .channel import Channel
 from .emoji import Emoji
@@ -40,8 +42,8 @@ class Role(Model):
         The role's Unicode emoji icon.
     position : int
         Position in the role list. Higher means more senior.
-    permissions : int
-        The permissions the role grants, as a bitset.
+    permissions : Permissions
+        The permissions the role grants (see :class:`~discord_limits.Permissions`).
     managed : bool
         Whether an integration (such as a bot) manages the role.
     mentionable : bool
@@ -61,7 +63,7 @@ class Role(Model):
     icon: str | None = None
     unicode_emoji: str | None = None
     position: int = 0
-    permissions: int = 0
+    permissions: Permissions = Permissions(0)
     managed: bool = False
     mentionable: bool = False
     tags: dict[str, Any] | None = None
@@ -128,7 +130,7 @@ class Member(Model):
     pending : bool
         Whether the member still has to pass the server's membership
         screening.
-    permissions : int or None
+    permissions : Permissions or None
         The member's total permissions in the channel. Only set on
         interactions.
     communication_disabled_until : datetime.datetime or None
@@ -151,7 +153,7 @@ class Member(Model):
     mute: bool = False
     flags: int = 0
     pending: bool = False
-    permissions: int | None = None
+    permissions: Permissions | None = None
     communication_disabled_until: datetime.datetime | None = None
     avatar_decoration_data: dict[str, Any] | None = None
     guild_id: Snowflake | None = None
@@ -226,7 +228,7 @@ class Guild(Model):
         ``GET /users/@me/guilds``.
     owner_id : int or None
         The owner's user ID.
-    permissions : int or None
+    permissions : Permissions or None
         The current user's permissions in the server. Only set by
         ``GET /users/@me/guilds``.
     afk_channel_id : int or None
@@ -312,7 +314,7 @@ class Guild(Model):
     discovery_splash: str | None = None
     owner: bool | None = None
     owner_id: Snowflake | None = None
-    permissions: int | None = None
+    permissions: Permissions | None = None
     afk_channel_id: Snowflake | None = None
     afk_timeout: int = 0
     widget_enabled: bool = False
@@ -393,3 +395,46 @@ class Guild(Model):
             included in the payload.
         """
         return self.get_role(self.id)
+
+    def permissions_for(
+        self,
+        member: Member,
+        channel: Channel | None = None,
+        *,
+        parent: Channel | None = None,
+        user_id: int | None = None,
+    ) -> Permissions:
+        """Work out what a member can do in this server, or in one channel.
+
+        A shortcut for :func:`discord_limits.permissions.base_permissions`
+        and :func:`discord_limits.permissions.channel_permissions`. This
+        guild must include its :attr:`roles`.
+
+        Parameters
+        ----------
+        member : Member
+            The member.
+        channel : Channel, optional
+            A channel in this server. Leave out for server-wide permissions.
+        parent : Channel, optional
+            The parent channel, required when ``channel`` is a thread.
+        user_id : int, optional
+            The member's user ID, needed only when ``member.user`` is
+            missing (as on members attached to message events).
+
+        Returns
+        -------
+        Permissions
+            The member's permissions.
+
+        Examples
+        --------
+        >>> me = await client.user.get_current_user_guild_member(guild.id)
+        >>> Permissions.MANAGE_ROLES in guild.permissions_for(me)
+        True
+        """
+        if channel is None:
+            return base_permissions(self, member, user_id=user_id)
+        return channel_permissions(
+            self, member, channel, parent=parent, user_id=user_id
+        )

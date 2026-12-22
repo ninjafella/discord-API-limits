@@ -6,6 +6,7 @@ import datetime
 from dataclasses import field
 from typing import Any
 
+from ..flags import Permissions
 from .base import Model, Snowflake, model
 from .user import User
 
@@ -123,9 +124,10 @@ class ApplicationCommand(Model):
         Translations of ``description``.
     options : list of ApplicationCommandOption
         The command's options. Slash commands only.
-    default_member_permissions : int or None
-        The permissions a member needs to use the command by default, as a
-        bitset. None means everyone can use it; 0 means only admins.
+    default_member_permissions : Permissions or None
+        The permissions a member needs to use the command by default (see
+        :class:`~discord_limits.Permissions`). None means everyone can use it; ``Permissions(0)``
+        means only admins.
     dm_permission : bool or None
         Deprecated. Use :attr:`contexts` instead.
     nsfw : bool
@@ -150,7 +152,7 @@ class ApplicationCommand(Model):
     description: str = ""
     description_localizations: dict[str, str] | None = None
     options: list[ApplicationCommandOption] = field(default_factory=list)
-    default_member_permissions: int | None = None
+    default_member_permissions: Permissions | None = None
     dm_permission: bool | None = None
     nsfw: bool = False
     integration_types: list[int] = field(default_factory=list)

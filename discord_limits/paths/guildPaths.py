@@ -9,6 +9,7 @@ import datetime
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, TypeVar, Union
 
 from discord_limits.errors import InvalidParams
+from discord_limits.flags import Permissions
 from discord_limits.objects import (
     Ban,
     BulkBan,
@@ -838,7 +839,7 @@ class GuildPaths:
         self,
         guild_id: int,
         name: Optional[str] = None,
-        permissions: Optional[str] = None,
+        permissions: Optional[Union[Permissions, int, str]] = None,
         colour: Optional[int] = None,
         hoist: Optional[bool] = None,
         unicode_emoji: Optional[str] = None,
@@ -858,8 +859,9 @@ class GuildPaths:
             The ID of the guild to create a role in.
         name : str, optional
             Name of the role (max 100 characters), by default None
-        permissions : str, optional
-            Bitwise value of the enabled permissions, as a string, by default None
+        permissions : Permissions, int or str, optional
+            The permissions the role grants, as
+            :class:`~discord_limits.Permissions` or a bitset, by default None
         colour : int, optional
             RGB colour value, sent as ``color``, by default None. Deprecated
             by Discord in favour of ``colors``.
@@ -889,7 +891,8 @@ class GuildPaths:
         if name is not None:
             payload["name"] = name
         if permissions is not None:
-            payload["permissions"] = permissions
+            # Discord takes permission bitsets as strings of digits.
+            payload["permissions"] = str(int(permissions))
         if colour is not None:
             payload["color"] = colour
         if colors is not None:
