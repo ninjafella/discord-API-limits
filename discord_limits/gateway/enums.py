@@ -10,7 +10,7 @@ __all__ = ["CloseCode", "OpCode"]
 class OpCode(enum.IntEnum):
     """The ``op`` field of a gateway payload: what kind of message it is.
 
-    See https://discord.com/developers/docs/topics/opcodes-and-status-codes#gateway-gateway-opcodes
+    See https://docs.discord.com/developers/topics/opcodes-and-status-codes#gateway-gateway-opcodes
     """
 
     #: Received: an event, such as ``MESSAGE_CREATE``.
@@ -37,12 +37,14 @@ class OpCode(enum.IntEnum):
     HEARTBEAT_ACK = 11
     #: Sent: ask for soundboard sounds.
     REQUEST_SOUNDBOARD_SOUNDS = 31
+    #: Sent: ask for extra channel information, such as voice channel statuses.
+    REQUEST_CHANNEL_INFO = 43
 
 
 class CloseCode(enum.IntEnum):
     """Close codes Discord uses when it ends a gateway connection.
 
-    See https://discord.com/developers/docs/topics/opcodes-and-status-codes#gateway-gateway-close-event-codes
+    See https://docs.discord.com/developers/topics/opcodes-and-status-codes#gateway-gateway-close-event-codes
     """
 
     UNKNOWN_ERROR = 4000

@@ -17,6 +17,8 @@ import mimetypes
 import os
 from typing import Any, BinaryIO, Dict, List, Optional, Sequence, Union
 
+from .objects.base import Model
+
 __all__ = ["File", "image_data"]
 
 # What a File can be made from: a path, raw bytes, or an open binary file.
@@ -110,7 +112,7 @@ class File:
 
 
 def _attachments_for(
-    files: Sequence[File], existing: Optional[List[Dict[str, Any]]] = None
+    files: Sequence[File], existing: Optional[Sequence[Any]] = None
 ) -> List[Dict[str, Any]]:
     """Build the ``attachments`` list that goes with uploaded files.
 
@@ -123,9 +125,11 @@ def _attachments_for(
     ----------
     files : Sequence of File
         The files being uploaded, in order.
-    existing : list of dict, optional
+    existing : Sequence of dict or Attachment, optional
         Attachment entries the caller already has, such as attachments to
-        keep on an edited message. Entries for new files are added after
+        keep on an edited message. Models (for example a message's
+        :class:`~discord_limits.objects.Attachment` objects) are turned into
+        dicts with ``to_dict()``. Entries for new files are added after
         them, unless the caller already described that index.
 
     Returns
@@ -133,10 +137,16 @@ def _attachments_for(
     list of dict
         The complete ``attachments`` value for the request body.
     """
-    attachments = list(existing or [])
-    described = {a.get("id") for a in attachments}
+    # Accept models as well as dicts, so ``message.attachments`` can be
+    # passed straight back when editing a message.
+    attachments: List[Dict[str, Any]] = [
+        a.to_dict() if isinstance(a, Model) else dict(a) for a in (existing or [])
+    ]
+    # Compare IDs as strings: Discord's own IDs arrive as strings, and a
+    # caller may describe file 0 as either ``0`` or ``"0"``.
+    described = {str(a.get("id")) for a in attachments}
     for index, file in enumerate(files):
-        if index in described:
+        if str(index) in described:
             continue
         entry: Dict[str, Any] = {"id": index, "filename": file.filename}
         if file.description is not None:

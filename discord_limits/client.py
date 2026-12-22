@@ -41,6 +41,7 @@ from typing import (
     Optional,
     Sequence,
     TypeVar,
+    Union,
     overload,
 )
 
@@ -80,6 +81,11 @@ _M = TypeVar("_M", bound=Model)
 # message, or setting a field to the same value). POST isn't on the list: a
 # 502 can come back after Discord has already created the message.
 _RETRYABLE_METHODS = frozenset({"GET", "HEAD", "OPTIONS", "PUT", "PATCH", "DELETE"})
+
+# The most files Discord accepts on one message (or webhook/interaction
+# message). Checked before sending, so the caller gets a clear error rather
+# than a 400 from Discord.
+_MAX_FILES = 10
 
 
 def _to_json(value: Any) -> Any:
@@ -131,7 +137,9 @@ def _build_form(
     aiohttp.FormData
         The body, ready to send.
     """
-    form = FormData()
+    # quote_fields=False sends file names as UTF-8 rather than percent-
+    # encoding them, so Discord shows "ü.png" instead of "%C3%BC.png".
+    form = FormData(quote_fields=False)
     if form_fields:
         for key, value in (payload or {}).items():
             if value is not None:
@@ -539,7 +547,8 @@ class DiscordClient(Paths):
         return text or None
 
     # The overloads tell type checkers what each call returns: the model when
-    # ``model`` is given, a list of it with ``many=True``, otherwise Any.
+    # ``model`` is given, a list of it with ``many=True``, either one when
+    # ``many`` is a plain bool only known at run time, otherwise Any.
     @overload
     async def _request(
         self,
@@ -573,6 +582,23 @@ class DiscordClient(Paths):
         model: type[_M],
         many: Literal[True],
     ) -> list[_M]: ...
+
+    @overload
+    async def _request(
+        self,
+        method: str,
+        path: str,
+        *,
+        headers: Optional[Mapping[str, Optional[str]]] = None,
+        json: Optional[Any] = None,
+        params: Optional[RequestParams] = None,
+        auth: bool = True,
+        metadata: Optional[str] = None,
+        files: Optional[Sequence[File]] = None,
+        form_fields: bool = False,
+        model: type[_M],
+        many: bool,
+    ) -> Union[_M, list[_M]]: ...
 
     @overload
     async def _request(
@@ -637,7 +663,8 @@ class DiscordClient(Paths):
             JSON with ``to_dict()``.
         params : dict or None, optional
             Query-string parameters. ``bool`` values are sent as ``"true"``
-            or ``"false"``.
+            or ``"false"``, and parameters whose value is ``None`` are left
+            out.
         auth : bool, optional
             Whether to send the ``Authorization`` header. Default ``True``.
         metadata : str or None, optional
@@ -648,7 +675,7 @@ class DiscordClient(Paths):
             ``multipart/form-data``: the files as ``files[0]``,
             ``files[1]`` and so on, and ``json`` as the ``payload_json``
             part. The caller adds the matching ``attachments`` entries to
-            ``json``.
+            ``json``. At most 10 files can be sent.
         form_fields : bool, optional
             Send each key of ``json`` as its own form field, and the single
             file as ``file``, instead of using ``payload_json``. Only
@@ -675,7 +702,8 @@ class DiscordClient(Paths):
             If every one of ``max_attempts`` attempts was rate limited or got
             a server error. The last error is the ``__cause__``.
         InvalidParams
-            If ``auth`` is true but no token is set.
+            If ``auth`` is true but no token is set, or more than 10
+            ``files`` are given.
         ResponseError
             For a 4xx response other than 429, or a 5xx response to a
             ``POST`` (a subclass matching the status).
@@ -699,18 +727,30 @@ class DiscordClient(Paths):
         }
 
         if params:
-            # aiohttp refuses bool query values, and Discord expects the
-            # words "true"/"false", so convert them here once for every path.
+            # aiohttp refuses bool and None query values. Discord expects the
+            # words "true"/"false", so convert bools here once for every path,
+            # and leave out parameters that weren't given (None), the same
+            # way None headers are dropped above.
             params = {
                 k: ("true" if v else "false") if isinstance(v, bool) else v
                 for k, v in params.items()
+                if v is not None
             }
 
         reason = request_headers.get("X-Audit-Log-Reason")
         if reason is not None:
             # Discord requires the audit log reason to be URL-encoded, and an
             # HTTP header can't carry non-ASCII text such as emoji anyway.
-            request_headers["X-Audit-Log-Reason"] = quote(reason, safe=" ")
+            # Stray leading/trailing whitespace (a trailing newline, say) is
+            # stripped first so it isn't sent as "%0A".
+            request_headers["X-Audit-Log-Reason"] = quote(reason.strip(), safe=" ")
+
+        if files and len(files) > _MAX_FILES:
+            # Checked up front, before any rate limit wait or HTTP attempt.
+            raise InvalidParams(
+                f"Discord accepts at most {_MAX_FILES} files per message; "
+                f"got {len(files)}."
+            )
 
         # The client's own headers go last and so override any caller value.
         request_headers.update(

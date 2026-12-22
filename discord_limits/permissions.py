@@ -11,17 +11,29 @@ This follows the calculation in Discord's documentation:
    removed before allows are added.
 3. **Afterwards**, a member who is timed out keeps only ``VIEW_CHANNEL`` and
    ``READ_MESSAGE_HISTORY``, and the *implicit* rules apply: without
-   ``VIEW_CHANNEL`` a member can do nothing in the channel, and without
-   ``SEND_MESSAGES`` they can't mention everyone, send TTS messages, attach
-   files or embed links either.
+   ``VIEW_CHANNEL`` a member can do nothing in the channel; in a voice or
+   stage channel, without ``CONNECT`` they keep only ``VIEW_CHANNEL`` (and
+   ``SET_VOICE_CHANNEL_STATUS``, see below); and without ``SEND_MESSAGES``
+   they can't mention everyone, send TTS messages, attach files or embed
+   links either.
 
 See https://discord.com/developers/docs/topics/permissions#permission-overwrites
+and https://discord.com/developers/docs/topics/permissions#implicit-permissions
 
 Notes
 -----
-Two things aren't modelled here, because they depend on state the REST API
-doesn't give: Discord's extra rules for voice channels a member is already
-connected to, and whether a member has been added to a private thread.
+The owner and administrators get :meth:`Permissions.all() <Permissions.all>`,
+which holds every permission this version of the library knows. Permissions
+Discord adds later aren't included in that value, even though Discord grants
+them to owners and administrators too.
+
+Discord lets a member who is *already connected* to a voice channel set its
+status without ``CONNECT``. Whether a member is connected isn't known from
+the REST API, so ``SET_VOICE_CHANNEL_STATUS`` is left as the overwrites set
+it rather than removed with the other voice permissions.
+
+Whether a member has been added to a private thread isn't modelled either,
+for the same reason.
 """
 
 from __future__ import annotations
@@ -42,6 +54,15 @@ _MEMBER_OVERWRITE = 1
 
 # All a timed-out member keeps (owners and administrators aren't affected).
 _TIMEOUT_ALLOWED = Permissions.VIEW_CHANNEL | Permissions.READ_MESSAGE_HISTORY
+
+# Channel types where CONNECT gates everything else: GUILD_VOICE and
+# GUILD_STAGE_VOICE.
+_VOICE_CHANNEL_TYPES = frozenset({2, 13})
+
+# What survives in a voice or stage channel without CONNECT. The member can
+# still see the channel in the list; setting the status is Discord's one
+# stated exception (for members who are already connected).
+_KEPT_WITHOUT_CONNECT = Permissions.VIEW_CHANNEL | Permissions.SET_VOICE_CHANNEL_STATUS
 
 # Lost along with SEND_MESSAGES, in Discord's "implicit permissions".
 _NEEDS_SEND_MESSAGES = (
@@ -105,8 +126,9 @@ def _server_permissions(guild: Guild, member: Member, user_id: Optional[int]) ->
     Returns
     -------
     Permissions
-        The permissions from the member's roles, or every permission for the
-        owner and administrators.
+        The permissions from the member's roles, or
+        :meth:`Permissions.all` for the owner and administrators (every
+        permission this library knows; see the module notes).
     """
     uid = _member_id(member, user_id)
     if uid is not None and uid == guild.owner_id:
@@ -117,6 +139,8 @@ def _server_permissions(guild: Guild, member: Member, user_id: Optional[int]) ->
     everyone = roles.get(guild.id)
     perms = Permissions(everyone.permissions) if everyone else Permissions.none()
     for role_id in member.roles:
+        if role_id == guild.id:
+            continue  # @everyone was already counted above
         role = roles.get(role_id)
         if role is not None:
             perms |= role.permissions
@@ -146,7 +170,9 @@ def base_permissions(
     Returns
     -------
     Permissions
-        Every permission for the owner and administrators. Otherwise the
+        :meth:`Permissions.all` for the owner and administrators (every
+        permission this library knows, so not ones Discord adds later).
+        Otherwise the
         permissions of ``@everyone`` and the member's roles, cut down to
         ``VIEW_CHANNEL`` and ``READ_MESSAGE_HISTORY`` while the member is
         timed out.
@@ -196,7 +222,11 @@ def channel_permissions(
         What the member can do in the channel. In a thread,
         ``SEND_MESSAGES`` is set only if the member has
         ``SEND_MESSAGES_IN_THREADS`` in the parent, since that is the
-        permission Discord checks for sending in threads.
+        permission Discord checks for sending in threads. In a voice or
+        stage channel without ``CONNECT``, only ``VIEW_CHANNEL`` and
+        ``SET_VOICE_CHANNEL_STATUS`` are kept. The owner and administrators
+        get :meth:`Permissions.all`, which leaves out any permission newer
+        than this library.
 
     Raises
     ------
@@ -233,6 +263,11 @@ def channel_permissions(
     # 2. Role overwrites, combined: one role's allow beats another's deny.
     allow = deny = Permissions.none()
     for role_id in member.roles:
+        if role_id == guild.id:
+            # The @everyone overwrite was applied in step 1; if the member's
+            # role list includes the server's ID it mustn't be applied again
+            # here, where its allow would beat another role's deny.
+            continue
         overwrite = overwrites.get(role_id)
         if overwrite is not None and overwrite.type == _ROLE_OVERWRITE:
             allow |= overwrite.allow
@@ -261,6 +296,10 @@ def channel_permissions(
     # these extras are useless without being able to send messages.
     if Permissions.VIEW_CHANNEL not in perms:
         return Permissions.none()
+    # In a voice or stage channel, a member who can't connect can't do
+    # anything else there either (Discord's example is MANAGE_CHANNELS).
+    if channel.type in _VOICE_CHANNEL_TYPES and Permissions.CONNECT not in perms:
+        return perms & _KEPT_WITHOUT_CONNECT
     if Permissions.SEND_MESSAGES not in perms:
         perms &= ~_NEEDS_SEND_MESSAGES
     return perms

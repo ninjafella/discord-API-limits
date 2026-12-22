@@ -17,7 +17,14 @@ The connection follows Discord's gateway lifecycle:
 5. Close codes that can't be fixed by reconnecting (a bad token, intents the
    bot isn't allowed) raise :class:`~discord_limits.errors.GatewayClosed`.
 
-See https://discord.com/developers/docs/events/gateway#connection-lifecycle
+Every connection that ends without reaching ``READY`` or ``RESUMED`` counts
+as a failure, and failures back off (2, 4, 8 ... seconds, up to a minute)
+before the next attempt. This keeps a misbehaving connection from using up
+the bot's daily allowance of 1,000 identifies.
+
+Only JSON encoding without compression is supported.
+
+See https://docs.discord.com/developers/events/gateway#connection-lifecycle
 """
 
 from __future__ import annotations
@@ -28,13 +35,15 @@ import json
 import logging
 import random
 import sys
+import weakref
 from contextlib import suppress
 from typing import TYPE_CHECKING, Any, Awaitable, Callable, Dict, List, Optional, Tuple
 
 import aiohttp
 from aiolimiter import AsyncLimiter
+from yarl import URL
 
-from ..errors import GatewayClosed, InvalidParams
+from ..errors import ClientClosed, GatewayClosed, InvalidParams, ServerError
 from ..flags import Intents
 from ..objects import SessionStartLimit, User
 from .enums import FATAL_CLOSE_CODES, NO_RESUME_CLOSE_CODES, OpCode
@@ -56,11 +65,44 @@ Check = Callable[[Any], bool]
 _RECONNECT_CLOSE_CODE = 4000
 
 # Discord allows 120 gateway sends per 60 seconds per connection, heartbeats
-# included. Heartbeats bypass this limiter, so it leaves room for them.
+# included. Heartbeats, IDENTIFY and RESUME bypass this limiter, so it
+# leaves room for them.
 _SENDS_PER_MINUTE = 110
+
+# Presence updates have their own, tighter limit: 5 per 20 seconds.
+_PRESENCE_UPDATES = 5
+_PRESENCE_PERIOD = 20
+
+# Sent payloads must not exceed 4096 bytes, or Discord closes with 4002.
+_MAX_PAYLOAD_BYTES = 4096
 
 # How long to wait for HELLO after connecting before giving up on the attempt.
 _HELLO_TIMEOUT = 30.0
+
+# The longest wait between failed connection attempts, in seconds.
+_MAX_BACKOFF = 60
+
+# Errors that mean "this attempt failed, try again later" rather than a bug
+# or a fatal problem. ServerError covers a 5xx from the gateway URL lookup.
+_RETRYABLE = (aiohttp.ClientError, asyncio.TimeoutError, OSError, ServerError)
+
+
+class _IdentifyBucket:
+    """The identify lock and last identify time for one rate-limit bucket.
+
+    Attributes
+    ----------
+    lock : asyncio.Lock
+        Held while a connection waits for its turn to identify.
+    last : float or None
+        ``loop.time()`` of the last identify in this bucket.
+    """
+
+    __slots__ = ("lock", "last")
+
+    def __init__(self) -> None:
+        self.lock = asyncio.Lock()
+        self.last: Optional[float] = None
 
 
 class Gateway:
@@ -82,6 +124,7 @@ class Gateway:
     shard : tuple of (int, int), optional
         ``(shard_id, shard_count)`` for a sharded bot. Leave out for a
         single connection, which works for bots in up to 2,500 servers.
+        Discord asks sharded bots to start their shards in bucket order.
     presence : dict, optional
         The bot's status when it connects, for example
         ``{"status": "online", "activities": [{"name": "with code", "type": 0}],
@@ -107,7 +150,8 @@ class Gateway:
     Raises
     ------
     InvalidParams
-        If the client doesn't have a bot token.
+        If the client doesn't have a bot token, or ``large_threshold`` is
+        outside 50-250.
 
     Examples
     --------
@@ -123,10 +167,13 @@ class Gateway:
     """
 
     # Identifies are limited to one per 5 seconds per "bucket"
-    # (shard_id % max_concurrency), shared by every connection in the
-    # process. These are keyed by bucket.
-    _identify_locks: Dict[int, asyncio.Lock] = {}
-    _last_identify: Dict[int, float] = {}
+    # (shard_id % max_concurrency), shared by every connection of a bot.
+    # asyncio locks belong to one event loop, so the buckets are kept per
+    # loop (dropped when the loop is garbage collected), then keyed by
+    # (token, bucket) so two bots in one process don't slow each other down.
+    _identify_buckets: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, Dict[Tuple[str, int], _IdentifyBucket]]" = (
+        weakref.WeakKeyDictionary()
+    )
     # Seconds between identifies in one bucket.
     _identify_interval: float = 5.0
 
@@ -143,6 +190,8 @@ class Gateway:
         token = client.token
         if token is None or not token.startswith("Bot "):
             raise InvalidParams("The gateway needs a client with a bot token.")
+        if not 50 <= large_threshold <= 250:
+            raise InvalidParams("large_threshold must be between 50 and 250.")
         self._client = client
         # IDENTIFY takes the bare token, without the "Bot " prefix.
         self._token = token[len("Bot ") :]
@@ -164,16 +213,29 @@ class Gateway:
         self._ws: Optional[aiohttp.ClientWebSocketResponse] = None
         self._closing = False
         self._running = False
+        # Set by close() to cut short any wait in connect(). Created in
+        # connect(), because asyncio objects belong to one event loop.
+        self._stop: Optional[asyncio.Event] = None
+        # True once the current connection reached READY or RESUMED.
+        self._established = False
         self._acked = True
         # Set while the heartbeat task is closing a zombied connection.
         self._heartbeat_closing = False
+        # Set when Discord asked for a heartbeat, so the regular beat
+        # restarts its interval instead of declaring the connection dead.
+        self._heartbeat_wake: Optional[asyncio.Event] = None
         self._heartbeat_sent_at: Optional[float] = None
         self._failures = 0
+        # Replaced on every connection: the limits are per connection.
         self._send_limiter = AsyncLimiter(_SENDS_PER_MINUTE, 60)
+        self._presence_limiter = AsyncLimiter(_PRESENCE_UPDATES, _PRESENCE_PERIOD)
 
         self.user: Optional[User] = None
         self.latency: Optional[float] = None
-        self._ready = asyncio.Event()
+        # wait_until_ready() uses plain futures rather than an asyncio.Event,
+        # so it works across event loops and can be reset per session.
+        self._is_ready = False
+        self._ready_waiters: List["asyncio.Future[None]"] = []
 
         # Event handlers and wait_for() futures, keyed by event name.
         self._handlers: Dict[str, List[Handler]] = {}
@@ -258,7 +320,9 @@ class Gateway:
         Parameters
         ----------
         event : str
-            The event it was registered for.
+            The event it was registered for, such as ``"MESSAGE_CREATE"``.
+            For a handler registered with :meth:`event`, this is its name
+            without ``on_``.
         func : callable
             The handler.
 
@@ -283,8 +347,8 @@ class Gateway:
         event : str
             The event name, such as ``"MESSAGE_REACTION_ADD"``.
         check : callable, optional
-            Called with each payload (as passed to handlers). Only a payload
-            it returns True for is accepted.
+            A plain (not async) function called with each payload, as passed
+            to handlers. Only a payload it returns True for is accepted.
         timeout : float, optional
             Seconds to wait. None waits forever.
 
@@ -297,6 +361,11 @@ class Gateway:
         ------
         asyncio.TimeoutError
             If ``timeout`` passes first.
+        ValueError
+            If ``event`` is ``"*"``: wait for a specific event.
+        TypeError
+            If ``check`` is an async function. Its result would always be
+            truthy, so every event would match.
 
         Examples
         --------
@@ -307,6 +376,10 @@ class Gateway:
         ... )
         """
         name = event.upper()
+        if name == "*":
+            raise ValueError("wait_for() needs a specific event name, not '*'.")
+        if check is not None and inspect.iscoroutinefunction(check):
+            raise TypeError("wait_for()'s check must be a plain function, not async.")
         future: "asyncio.Future[Any]" = asyncio.get_running_loop().create_future()
         entry = (future, check)
         self._waiters.setdefault(name, []).append(entry)
@@ -314,13 +387,38 @@ class Gateway:
             return await asyncio.wait_for(future, timeout)
         finally:
             # Cleans up after a timeout or cancellation; already removed if
-            # the event arrived.
+            # the event arrived. Empty lists are dropped so they don't pile up.
+            waiters = self._waiters.get(name, [])
             with suppress(ValueError):
-                self._waiters.get(name, []).remove(entry)
+                waiters.remove(entry)
+            if not waiters:
+                self._waiters.pop(name, None)
 
     async def wait_until_ready(self) -> None:
-        """Wait until the first ``READY`` event has arrived."""
-        await self._ready.wait()
+        """Wait until the current session's ``READY`` event has arrived.
+
+        Returns straight away if it already has. After the session ends
+        (on :meth:`close`, or when Discord makes the bot identify again),
+        it waits for the next ``READY``.
+        """
+        if self._is_ready:
+            return
+        future: "asyncio.Future[None]" = asyncio.get_running_loop().create_future()
+        self._ready_waiters.append(future)
+        try:
+            await future
+        finally:
+            with suppress(ValueError):
+                self._ready_waiters.remove(future)
+
+    def _set_ready(self, ready: bool) -> None:
+        """Mark the session as ready or not, waking :meth:`wait_until_ready`."""
+        self._is_ready = ready
+        if ready:
+            for future in self._ready_waiters:
+                if not future.done():
+                    future.set_result(None)
+            self._ready_waiters.clear()
 
     # ------------------------------------------------------------------
     # Running the connection
@@ -330,14 +428,21 @@ class Gateway:
         """Connect and receive events until :meth:`close` is called.
 
         Disconnects are handled here: the connection is re-established and
-        the session resumed, with an increasing delay between failed
-        attempts (up to a minute).
+        the session resumed. Failed attempts back off, waiting longer each
+        time (up to a minute).
 
         Raises
         ------
         GatewayClosed
             If Discord closes the connection with a code reconnecting can't
             fix, such as an invalid token or disallowed intents.
+        InvalidParams
+            If the IDENTIFY payload is over 4096 bytes (usually a very
+            large ``presence``).
+        Unauthorized
+            If the token is rejected when looking up the gateway URL.
+        ClientClosed
+            If the :class:`DiscordClient` has been closed.
         RuntimeError
             If this gateway is already connected.
         """
@@ -345,40 +450,73 @@ class Gateway:
             raise RuntimeError("This gateway is already running.")
         self._running = True
         self._closing = False
+        self._failures = 0
+        self._stop = asyncio.Event()
         try:
-            await self._refresh_gateway_info()
             while not self._closing:
                 try:
+                    if self._gateway_url is None:
+                        await self._refresh_gateway_info()
                     await self._connect_once()
-                except GatewayClosed:
+                except (GatewayClosed, InvalidParams, ClientClosed):
                     raise
-                except (aiohttp.ClientError, asyncio.TimeoutError, OSError) as error:
+                except _RETRYABLE as error:
                     if self._closing:
                         break
                     self._failures += 1
-                    # Back off 2, 4, 8 ... seconds up to a minute, with
-                    # jitter so many bots don't reconnect in lockstep.
-                    delay = min(2**self._failures, 60) * random.uniform(0.5, 1.0)
-                    logger.warning(
-                        "Gateway connection failed (%s); retrying in %.1fs", error, delay
-                    )
-                    await asyncio.sleep(delay)
+                    logger.warning("Gateway connection failed: %r", error)
+                else:
+                    if self._established:
+                        self._failures = 0
+                    else:
+                        # Closed before READY or RESUMED: back off, so a
+                        # connection that keeps failing straight away
+                        # doesn't spin or burn through identifies.
+                        self._failures += 1
+                if self._failures and not self._closing:
+                    await self._backoff()
         finally:
             self._running = False
             self._ws = None
+            self._stop = None
 
     async def close(self) -> None:
         """Disconnect and stop :meth:`connect`.
 
         The session is ended (close code 1000), so the next :meth:`connect`
-        starts a new one. Handlers that are still running are left to
-        finish.
+        starts a new one. :meth:`connect` returns soon after, even if it was
+        between attempts or in the middle of connecting. Handlers that are
+        still running are left to finish.
         """
         self._closing = True
         self._clear_session()
+        if self._stop is not None:
+            self._stop.set()
         ws = self._ws
         if ws is not None and not ws.closed:
             await ws.close(code=1000)
+
+    async def _sleep(self, delay: float) -> None:
+        """Sleep, but wake early if :meth:`close` is called.
+
+        Parameters
+        ----------
+        delay : float
+            Seconds to sleep.
+        """
+        if self._stop is None:
+            await asyncio.sleep(delay)
+            return
+        with suppress(asyncio.TimeoutError):
+            await asyncio.wait_for(self._stop.wait(), delay)
+
+    async def _backoff(self) -> None:
+        """Wait before the next connection attempt, longer after each failure."""
+        # 2, 4, 8 ... seconds up to a minute, with jitter so many bots don't
+        # reconnect in lockstep.
+        delay = min(2**self._failures, _MAX_BACKOFF) * random.uniform(0.5, 1.0)
+        logger.info("Reconnecting to the gateway in %.1fs", delay)
+        await self._sleep(delay)
 
     async def _connect_once(self) -> None:
         """Open one WebSocket connection and handle it until it closes.
@@ -390,50 +528,68 @@ class Gateway:
         aiohttp.ClientError, asyncio.TimeoutError, OSError
             If the connection can't be made.
         """
+        self._established = False
         resume = self._session_id is not None and self._seq is not None
+        if not resume:
+            # Wait for an identify slot *before* connecting: Discord drops a
+            # connection that doesn't identify soon after HELLO, and the
+            # wait can be long (5 seconds per shard, or hours if the daily
+            # session limit is used up).
+            await self._wait_for_identify_slot()
+            if self._closing:
+                return
+
         base = (self._resume_url if resume else None) or self._gateway_url
-        url = f"{base}?v={self._api_version}&encoding=json"
+        url = URL(str(base)).update_query(v=self._api_version, encoding="json")
         session = await self._client._ensure_session()
+
+        # Fresh per-connection state.
+        self._send_limiter = AsyncLimiter(_SENDS_PER_MINUTE, 60)
+        self._presence_limiter = AsyncLimiter(_PRESENCE_UPDATES, _PRESENCE_PERIOD)
+        self._acked = True
+        self._heartbeat_closing = False
+        self._heartbeat_wake = asyncio.Event()
 
         # max_msg_size=0: GUILD_CREATE for a big server can be several MB.
         # heartbeat=None: Discord's own heartbeat is used, not WebSocket pings.
         async with session.ws_connect(url, max_msg_size=0, heartbeat=None) as ws:
             self._ws = ws
-            hello = await self._receive_hello(ws)
-            if hello is None:
-                return  # closed before HELLO; the caller's loop reconnects
-            self._failures = 0
-
-            self._acked = True
-            self._heartbeat_closing = False
-            heartbeat = asyncio.create_task(
-                self._heartbeat_loop(ws, hello["heartbeat_interval"] / 1000)
-            )
+            heartbeat: Optional["asyncio.Task[None]"] = None
             try:
-                if resume:
-                    await self._resume(ws)
-                else:
-                    await self._identify(ws)
-                await self._read_loop(ws)
+                # close() may have run while the handshake was in progress,
+                # when there was no connection for it to close.
+                if self._closing:
+                    return
+                interval = await self._receive_hello(ws)
+                if interval is not None:
+                    heartbeat = asyncio.create_task(self._heartbeat_loop(ws, interval))
+                    if resume:
+                        await self._resume(ws)
+                    else:
+                        await self._identify(ws)
+                    await self._read_loop(ws)
             finally:
-                if self._heartbeat_closing:
-                    # The heartbeat task is closing the connection with a
-                    # resumable code. Cancelling it now would interrupt
-                    # aiohttp's close() before the close frame is sent, and
-                    # leaving this block would then close with 1000, which
-                    # ends the session. Let it finish instead.
-                    await heartbeat
-                else:
-                    heartbeat.cancel()
-                    with suppress(asyncio.CancelledError):
+                if heartbeat is not None:
+                    if self._heartbeat_closing:
+                        # The heartbeat task is closing the connection with a
+                        # resumable code. Cancelling it now would interrupt
+                        # aiohttp's close() before the close frame is sent.
+                        # Let it finish instead.
                         await heartbeat
+                    else:
+                        heartbeat.cancel()
+                        with suppress(asyncio.CancelledError):
+                            await heartbeat
+                if not ws.closed:
+                    # Leaving the block would otherwise close with 1000,
+                    # which ends the session. Keep it resumable unless we're
+                    # shutting down.
+                    await ws.close(code=1000 if self._closing else _RECONNECT_CLOSE_CODE)
                 self._ws = None
 
         self._handle_close(ws.close_code)
 
-    async def _receive_hello(
-        self, ws: aiohttp.ClientWebSocketResponse
-    ) -> Optional[Dict[str, Any]]:
+    async def _receive_hello(self, ws: aiohttp.ClientWebSocketResponse) -> Optional[float]:
         """Wait for the ``HELLO`` payload that starts every connection.
 
         Parameters
@@ -443,18 +599,23 @@ class Gateway:
 
         Returns
         -------
-        dict or None
-            HELLO's ``d`` field, or None if the connection closed first.
+        float or None
+            The heartbeat interval in seconds, or None if the connection
+            closed first or the first payload wasn't a valid HELLO (the
+            connection is then closed).
         """
         msg = await ws.receive(timeout=_HELLO_TIMEOUT)
         if msg.type != aiohttp.WSMsgType.TEXT:
             return None
-        payload = json.loads(msg.data)
-        if payload.get("op") != OpCode.HELLO:
-            logger.warning("Expected HELLO, got op %s", payload.get("op"))
+        try:
+            payload = json.loads(msg.data)
+            if payload.get("op") != OpCode.HELLO:
+                raise ValueError(f"expected HELLO, got op {payload.get('op')}")
+            return float(payload["d"]["heartbeat_interval"]) / 1000
+        except (ValueError, KeyError, TypeError, AttributeError) as error:
+            logger.warning("Bad HELLO from the gateway (%s); reconnecting", error)
             await ws.close(code=_RECONNECT_CLOSE_CODE)
             return None
-        return payload["d"]
 
     async def _read_loop(self, ws: aiohttp.ClientWebSocketResponse) -> None:
         """Handle messages until the connection closes.
@@ -467,7 +628,21 @@ class Gateway:
         # aiohttp ends the iteration when a close frame arrives.
         async for msg in ws:
             if msg.type == aiohttp.WSMsgType.TEXT:
-                await self._handle_payload(ws, json.loads(msg.data))
+                try:
+                    payload = json.loads(msg.data)
+                except ValueError:
+                    logger.warning("Ignoring a gateway message that isn't valid JSON")
+                    continue
+                if not isinstance(payload, dict):
+                    logger.warning("Ignoring a gateway message that isn't an object")
+                    continue
+                try:
+                    await self._handle_payload(ws, payload)
+                except (KeyError, TypeError, ValueError, AttributeError):
+                    # One malformed payload shouldn't end the connection.
+                    logger.exception("Couldn't handle gateway payload (op %s)", payload.get("op"))
+            elif msg.type == aiohttp.WSMsgType.BINARY:
+                logger.warning("Ignoring a binary gateway message (compression isn't supported)")
             elif msg.type == aiohttp.WSMsgType.ERROR:
                 logger.warning("Gateway connection error: %s", ws.exception())
                 break
@@ -492,13 +667,17 @@ class Gateway:
         if code in NO_RESUME_CLOSE_CODES:
             # The session can't be resumed: start a new one.
             self._clear_session()
-        logger.info("Gateway closed (code %s); reconnecting", code)
+        if code == _RECONNECT_CLOSE_CODE:
+            logger.info("Gateway closed (code %s); reconnecting", code)
+        else:
+            logger.warning("Gateway closed (code %s); reconnecting", code)
 
     def _clear_session(self) -> None:
         """Forget the session, so the next connection identifies afresh."""
         self._session_id = None
         self._resume_url = None
         self._seq = None
+        self._set_ready(False)
 
     # ------------------------------------------------------------------
     # Incoming payloads
@@ -525,18 +704,35 @@ class Gateway:
                 self._seq = payload["s"]
             name = payload.get("t") or ""
             if name == "READY":
-                self._session_id = data["session_id"]
+                try:
+                    session_id = data["session_id"]
+                    user = User.from_dict(data["user"])
+                except Exception:
+                    # Without a session there's nothing to resume or run:
+                    # start again.
+                    logger.exception("Malformed READY; reconnecting")
+                    await ws.close(code=_RECONNECT_CLOSE_CODE)
+                    return
+                self._session_id = session_id
                 self._resume_url = data.get("resume_gateway_url") or None
-                self.user = User.from_dict(data["user"])
-                self._ready.set()
-                logger.info("Gateway ready as %s", self.user.username)
+                self.user = user
+                self._established = True
+                self._failures = 0
+                self._set_ready(True)
+                logger.info("Gateway ready as %s", user.username)
             elif name == "RESUMED":
+                self._established = True
+                self._failures = 0
                 logger.info("Gateway session resumed")
             self._dispatch(name, data)
 
         elif op == OpCode.HEARTBEAT:
-            # Discord wants a heartbeat right now.
+            # Discord wants a heartbeat right now. Afterwards the regular
+            # beat restarts its interval, so it doesn't mistake the missing
+            # acknowledgement of this one for a dead connection.
             await self._send_heartbeat(ws)
+            if self._heartbeat_wake is not None:
+                self._heartbeat_wake.set()
 
         elif op == OpCode.HEARTBEAT_ACK:
             self._acked = True
@@ -553,7 +749,7 @@ class Gateway:
                 self._clear_session()
             logger.info("Gateway session invalid (resumable: %s)", bool(data))
             # Discord asks for a random 1-5 second wait before trying again.
-            await asyncio.sleep(random.uniform(1, 5))
+            await self._sleep(random.uniform(1, 5))
             await ws.close(code=_RECONNECT_CLOSE_CODE)
 
     def _dispatch(self, name: str, data: Any) -> None:
@@ -567,7 +763,7 @@ class Gateway:
             The raw payload.
         """
         for handler in self._handlers.get("*", ()):
-            self._spawn(handler(name, data))
+            self._spawn(handler, name, data)
 
         parsed = parse_event(name, data)
 
@@ -589,17 +785,27 @@ class Gateway:
                     waiters.remove(entry)
 
         for handler in self._handlers.get(name, ()):
-            self._spawn(handler(parsed))
+            self._spawn(handler, parsed)
 
-    def _spawn(self, coro: Awaitable[Any]) -> None:
+    def _spawn(self, handler: Handler, *args: Any) -> None:
         """Run a handler in its own task, so a slow one can't hold up others.
+
+        The handler is called inside the task, so even an error from
+        calling it (such as the wrong number of parameters) is logged
+        rather than stopping the connection.
 
         Parameters
         ----------
-        coro : awaitable
-            The handler call.
+        handler : callable
+            The handler.
+        *args
+            Its arguments.
         """
-        task = asyncio.ensure_future(coro)
+
+        async def run() -> None:
+            await handler(*args)
+
+        task = asyncio.ensure_future(run())
         self._tasks.add(task)
         task.add_done_callback(self._handler_done)
 
@@ -629,19 +835,53 @@ class Gateway:
         interval : float
             Seconds between heartbeats, from HELLO.
         """
-        # The first heartbeat waits a random fraction of the interval, as
-        # Discord asks, so reconnecting bots don't all beat at once.
-        await asyncio.sleep(interval * random.random())
-        while not ws.closed:
-            if not self._acked:
-                # The last heartbeat was never acknowledged: the connection
-                # is dead even though it hasn't closed. Reconnect and resume.
-                logger.warning("No heartbeat acknowledgement; reconnecting")
-                self._heartbeat_closing = True
-                await ws.close(code=_RECONNECT_CLOSE_CODE)
+        try:
+            # The first heartbeat waits a random fraction of the interval,
+            # as Discord asks, so reconnecting bots don't all beat at once.
+            await self._wait_heartbeat_interval(interval * random.random())
+            while not ws.closed:
+                if not self._acked:
+                    # The last heartbeat was never acknowledged: the
+                    # connection is dead even though it hasn't closed.
+                    logger.warning("No heartbeat acknowledgement; reconnecting")
+                    break
+                await self._send_heartbeat(ws)
+                await self._wait_heartbeat_interval(interval)
+            else:
+                return  # the connection closed by itself
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            # Usually a send on a connection that just dropped. Close it so
+            # the read loop ends and the bot reconnects.
+            logger.exception("Gateway heartbeat failed; reconnecting")
+        # Close with a resumable code. The flag tells _connect_once to let
+        # this finish rather than cancel it mid-close.
+        self._heartbeat_closing = True
+        if not ws.closed:
+            await ws.close(code=_RECONNECT_CLOSE_CODE)
+
+    async def _wait_heartbeat_interval(self, delay: float) -> None:
+        """Wait for the next regular heartbeat.
+
+        If Discord asks for a heartbeat in the meantime (op 1), the wait
+        starts again from that heartbeat.
+
+        Parameters
+        ----------
+        delay : float
+            Seconds to wait.
+        """
+        wake = self._heartbeat_wake
+        if wake is None:
+            await asyncio.sleep(delay)
+            return
+        while True:
+            try:
+                await asyncio.wait_for(wake.wait(), delay)
+            except asyncio.TimeoutError:
                 return
-            await self._send_heartbeat(ws)
-            await asyncio.sleep(interval)
+            wake.clear()
 
     async def _send_heartbeat(self, ws: aiohttp.ClientWebSocketResponse) -> None:
         """Send one heartbeat carrying the last sequence number.
@@ -655,38 +895,71 @@ class Gateway:
         self._heartbeat_sent_at = asyncio.get_running_loop().time()
         # Bypasses the send limiter: a delayed heartbeat gets the bot
         # disconnected, and the limiter leaves room for heartbeats.
-        await ws.send_json({"op": OpCode.HEARTBEAT, "d": self._seq})
+        await self._send_now(ws, {"op": OpCode.HEARTBEAT, "d": self._seq})
 
-    async def _send(self, payload: Dict[str, Any], ws: Optional[aiohttp.ClientWebSocketResponse] = None) -> None:
-        """Send a payload, respecting Discord's limit of 120 sends a minute.
+    @staticmethod
+    async def _send_now(ws: aiohttp.ClientWebSocketResponse, payload: Dict[str, Any]) -> None:
+        """Send a payload straight away, checking Discord's size limit.
+
+        Parameters
+        ----------
+        ws : aiohttp.ClientWebSocketResponse
+            The connection.
+        payload : dict
+            The payload.
+
+        Raises
+        ------
+        InvalidParams
+            If the payload is over 4096 bytes once encoded.
+        """
+        text = json.dumps(payload, separators=(",", ":"))
+        if len(text.encode()) > _MAX_PAYLOAD_BYTES:
+            raise InvalidParams(
+                f"Gateway payloads must be at most {_MAX_PAYLOAD_BYTES} bytes "
+                f"(op {payload.get('op')} was {len(text.encode())})."
+            )
+        await ws.send_str(text)
+
+    async def _send(self, payload: Dict[str, Any], limiter: Optional[AsyncLimiter] = None) -> None:
+        """Send a command, respecting Discord's limit of 120 sends a minute.
 
         Parameters
         ----------
         payload : dict
             The payload.
-        ws : aiohttp.ClientWebSocketResponse, optional
-            The connection. Defaults to the current one.
+        limiter : AsyncLimiter, optional
+            An extra, tighter limiter for this kind of command.
 
         Raises
         ------
         RuntimeError
             If the gateway isn't connected.
+        InvalidParams
+            If the payload is over 4096 bytes once encoded.
         """
-        ws = ws or self._ws
-        if ws is None or ws.closed:
+        if self._ws is None or self._ws.closed:
             raise RuntimeError("The gateway isn't connected.")
+        if limiter is not None:
+            await limiter.acquire()
         async with self._send_limiter:
-            await ws.send_json(payload)
+            # Read the connection only now: it may have been replaced while
+            # this waited for the limiter.
+            ws = self._ws
+            if ws is None or ws.closed:
+                raise RuntimeError("The gateway isn't connected.")
+            await self._send_now(ws, payload)
 
     async def _identify(self, ws: aiohttp.ClientWebSocketResponse) -> None:
         """Start a new session.
+
+        The identify slot was already taken in :meth:`_connect_once`.
 
         Parameters
         ----------
         ws : aiohttp.ClientWebSocketResponse
             The connection.
         """
-        await self._wait_for_identify_slot()
         data: Dict[str, Any] = {
             "token": self._token,
             "intents": int(self.intents),
@@ -701,7 +974,9 @@ class Gateway:
             data["shard"] = list(self.shard)
         if self._presence is not None:
             data["presence"] = self._presence
-        await self._send({"op": OpCode.IDENTIFY, "d": data}, ws)
+        # IDENTIFY and RESUME skip the command limiter, so a burst of
+        # commands queued during a reconnect can't hold them up.
+        await self._send_now(ws, {"op": OpCode.IDENTIFY, "d": data})
 
     async def _resume(self, ws: aiohttp.ClientWebSocketResponse) -> None:
         """Carry on the previous session; Discord replays missed events.
@@ -711,12 +986,12 @@ class Gateway:
         ws : aiohttp.ClientWebSocketResponse
             The connection.
         """
-        await self._send(
+        await self._send_now(
+            ws,
             {
                 "op": OpCode.RESUME,
                 "d": {"token": self._token, "session_id": self._session_id, "seq": self._seq},
             },
-            ws,
         )
 
     async def _refresh_gateway_info(self) -> None:
@@ -730,27 +1005,32 @@ class Gateway:
 
         Discord limits how many sessions a bot may start per day, and how
         often: one identify per 5 seconds per ``shard_id % max_concurrency``.
+        Returns early if :meth:`close` is called.
         """
         limit = self._session_start_limit
         if limit is not None and limit.remaining <= 0:
             # Out of session starts for today: wait for the reset.
             wait = limit.reset_after / 1000
             logger.warning("Session start limit reached; waiting %.0fs", wait)
-            await asyncio.sleep(wait)
+            await self._sleep(wait)
+            if self._closing:
+                return
             await self._refresh_gateway_info()
             limit = self._session_start_limit
 
         concurrency = limit.max_concurrency if limit is not None else 1
-        bucket = (self.shard[0] if self.shard else 0) % max(concurrency, 1)
-        lock = Gateway._identify_locks.setdefault(bucket, asyncio.Lock())
-        async with lock:
-            loop = asyncio.get_running_loop()
-            last = Gateway._last_identify.get(bucket)
-            if last is not None:
-                wait = last + Gateway._identify_interval - loop.time()
+        bucket_id = (self.shard[0] if self.shard else 0) % max(concurrency, 1)
+        loop = asyncio.get_running_loop()
+        buckets = Gateway._identify_buckets.setdefault(loop, {})
+        bucket = buckets.setdefault((self._token, bucket_id), _IdentifyBucket())
+        async with bucket.lock:
+            if bucket.last is not None:
+                wait = bucket.last + Gateway._identify_interval - loop.time()
                 if wait > 0:
-                    await asyncio.sleep(wait)
-            Gateway._last_identify[bucket] = loop.time()
+                    await self._sleep(wait)
+                    if self._closing:
+                        return
+            bucket.last = loop.time()
         if limit is not None:
             limit.remaining -= 1
 
@@ -767,6 +1047,9 @@ class Gateway:
         since: Optional[int] = None,
     ) -> None:
         """Change the bot's status and activity.
+
+        Discord allows 5 presence updates per 20 seconds; further calls wait
+        their turn.
 
         Parameters
         ----------
@@ -786,6 +1069,8 @@ class Gateway:
         ------
         RuntimeError
             If the gateway isn't connected.
+        InvalidParams
+            If the payload is over 4096 bytes.
         """
         await self._send(
             {
@@ -796,14 +1081,15 @@ class Gateway:
                     "status": status,
                     "afk": afk,
                 },
-            }
+            },
+            self._presence_limiter,
         )
 
     async def request_guild_members(
         self,
         guild_id: int,
         *,
-        query: Optional[str] = "",
+        query: str = "",
         limit: int = 0,
         user_ids: Optional[List[int]] = None,
         presences: bool = False,
@@ -813,6 +1099,10 @@ class Gateway:
 
         Needs the ``GUILD_MEMBERS`` intent to list everyone (``query=""``
         with ``limit=0``), and ``GUILD_PRESENCES`` for ``presences=True``.
+
+        Discord rate limits this per server. A request that is refused gets
+        a ``RATE_LIMITED`` event with ``retry_after`` (seconds) and the
+        request's ``guild_id`` and ``nonce`` in ``meta``.
 
         Parameters
         ----------
@@ -829,22 +1119,81 @@ class Gateway:
         presences : bool, optional
             Include the members' presences. Default False.
         nonce : str, optional
-            Up to 32 characters, sent back in each chunk so you can match
-            the chunks to this request.
+            Up to 32 bytes, sent back in each chunk so you can match the
+            chunks to this request.
+
+        Raises
+        ------
+        RuntimeError
+            If the gateway isn't connected.
+        InvalidParams
+            If more than 100 ``user_ids`` are given, or ``nonce`` is over
+            32 bytes.
+        """
+        data: Dict[str, Any] = {"guild_id": str(guild_id), "limit": limit, "presences": presences}
+        if user_ids is not None:
+            if len(user_ids) > 100:
+                raise InvalidParams("request_guild_members takes at most 100 user_ids.")
+            data["user_ids"] = [str(u) for u in user_ids]
+        else:
+            data["query"] = query
+        if nonce is not None:
+            if len(nonce.encode()) > 32:
+                raise InvalidParams("The nonce must be at most 32 bytes.")
+            data["nonce"] = nonce
+        await self._send({"op": OpCode.REQUEST_GUILD_MEMBERS, "d": data})
+
+    async def request_soundboard_sounds(self, guild_ids: List[int]) -> None:
+        """Ask for servers' soundboard sounds.
+
+        They arrive as one ``SOUNDBOARD_SOUNDS`` event per server.
+
+        Parameters
+        ----------
+        guild_ids : list of int
+            The servers.
 
         Raises
         ------
         RuntimeError
             If the gateway isn't connected.
         """
-        data: Dict[str, Any] = {"guild_id": str(guild_id), "limit": limit, "presences": presences}
-        if user_ids is not None:
-            data["user_ids"] = [str(u) for u in user_ids]
-        else:
-            data["query"] = query
-        if nonce is not None:
-            data["nonce"] = nonce
-        await self._send({"op": OpCode.REQUEST_GUILD_MEMBERS, "d": data})
+        await self._send(
+            {
+                "op": OpCode.REQUEST_SOUNDBOARD_SOUNDS,
+                "d": {"guild_ids": [str(g) for g in guild_ids]},
+            }
+        )
+
+    async def request_channel_info(
+        self, guild_id: int, fields: Optional[List[str]] = None
+    ) -> None:
+        """Ask for extra information about a server's channels.
+
+        It arrives as a ``CHANNEL_INFO`` event.
+
+        Parameters
+        ----------
+        guild_id : int
+            The server.
+        fields : list of str, optional
+            What to include: ``"status"`` (voice channel statuses) and/or
+            ``"voice_start_time"``. Default both.
+
+        Raises
+        ------
+        RuntimeError
+            If the gateway isn't connected.
+        """
+        await self._send(
+            {
+                "op": OpCode.REQUEST_CHANNEL_INFO,
+                "d": {
+                    "guild_id": str(guild_id),
+                    "fields": fields if fields is not None else ["status", "voice_start_time"],
+                },
+            }
+        )
 
     async def update_voice_state(
         self,

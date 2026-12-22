@@ -21,7 +21,7 @@ __all__ = ["AuditLog", "AuditLogChange", "AuditLogEntry"]
 class AuditLogChange(Model):
     """One field that an audited action changed.
 
-    See https://discord.com/developers/docs/resources/audit-log#audit-log-change-object
+    See https://docs.discord.com/developers/resources/audit-log#audit-log-change-object
 
     Attributes
     ----------
@@ -44,7 +44,7 @@ class AuditLogChange(Model):
 class AuditLogEntry(Model):
     """One action recorded in a server's audit log.
 
-    See https://discord.com/developers/docs/resources/audit-log#audit-log-entry-object
+    See https://docs.discord.com/developers/resources/audit-log#audit-log-entry-object
 
     Attributes
     ----------
@@ -79,7 +79,7 @@ class AuditLogEntry(Model):
 class AuditLog(Model):
     """A page of a server's audit log, with the objects its entries mention.
 
-    See https://discord.com/developers/docs/resources/audit-log#audit-log-object
+    See https://docs.discord.com/developers/resources/audit-log#audit-log-object
 
     Attributes
     ----------

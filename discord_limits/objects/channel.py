@@ -35,7 +35,7 @@ class ChannelType(enum.IntEnum):
     Compare :attr:`Channel.type` against these, e.g.
     ``channel.type == ChannelType.GUILD_TEXT``.
 
-    See https://discord.com/developers/docs/resources/channel#channel-object-channel-types
+    See https://docs.discord.com/developers/resources/channel#channel-object-channel-types
     """
 
     #: A normal text channel in a server.
@@ -186,7 +186,7 @@ class Channel(Model):
     depends on :attr:`type`. Threads are channels with
     :attr:`thread_metadata` set.
 
-    See https://discord.com/developers/docs/resources/channel#channel-object
+    See https://docs.discord.com/developers/resources/channel#channel-object
 
     Attributes
     ----------
@@ -270,6 +270,10 @@ class Channel(Model):
     message : Message or None
         The first message of a thread just started in a forum or media
         channel. Only sent in the response to starting that thread.
+    newly_created : bool or None
+        Only set in the ``THREAD_CREATE`` gateway event: True when the
+        thread was just created, rather than the bot being added to an
+        existing private thread.
     """
 
     id: Snowflake
@@ -308,6 +312,9 @@ class Channel(Model):
     default_sort_order: int | None = None
     default_forum_layout: int | None = None
     message: Message | None = None
+    # Only present in THREAD_CREATE; kept on Channel rather than a subclass
+    # because THREAD_CREATE otherwise carries an ordinary channel object.
+    newly_created: bool | None = None
 
     @property
     def mention(self) -> str:
@@ -336,7 +343,7 @@ class Channel(Model):
 class ThreadList(Model):
     """A list of threads, as returned by the thread listing endpoints.
 
-    See https://discord.com/developers/docs/resources/channel#list-public-archived-threads-response-body
+    See https://docs.discord.com/developers/resources/channel#list-public-archived-threads-response-body
 
     Attributes
     ----------

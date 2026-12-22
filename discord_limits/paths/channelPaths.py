@@ -8,6 +8,7 @@ from discord_limits.flags import Permissions
 from discord_limits.file import File, _attachments_for
 
 from ..objects import (
+    Attachment,
     Channel,
     Embed,
     FollowedChannel,
@@ -501,7 +502,7 @@ class ChannelPaths:
         allowed_mentions: Optional[dict] = None,
         components: Optional[List[Any]] = None,
         flags: Optional[int] = None,
-        attachments: Optional[List[dict]] = None,
+        attachments: Optional[Sequence[Union[Attachment, Dict[str, Any]]]] = None,
         files: Optional[Sequence[File]] = None,
     ) -> Message:
         """Edit a previously sent message.
@@ -528,12 +529,18 @@ class ChannelPaths:
             Message flags. Only SUPPRESS_EMBEDS can be set or unset, and
             IS_COMPONENTS_V2 can only be set. Include every flag that is
             already set, by default None
-        attachments : List[dict], optional
-            Every attachment to keep. Attachments left out are removed,
-            by default None
+        attachments : List[Attachment or dict], optional
+            Every existing attachment to keep, as the message's
+            :class:`~discord_limits.objects.Attachment` models or dicts (at
+            least their ``id``). The list *replaces* the message's
+            attachments: any left out are deleted. Leave as None to keep them
+            all, unless ``files`` is given (see below), by default None
         files : Sequence[File], optional
-            New files to upload (see :class:`~discord_limits.File`). They are
-            added after ``attachments``, by default None
+            New files to upload (see :class:`~discord_limits.File`), added
+            after ``attachments``. Sending files always sends an
+            ``attachments`` list, so the message's current attachments are
+            deleted unless they're passed in ``attachments`` too, for
+            example ``attachments=message.attachments``, by default None
 
         Returns
         -------

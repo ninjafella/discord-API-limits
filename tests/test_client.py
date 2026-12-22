@@ -578,3 +578,31 @@ async def test_bool_query_params_are_sent_as_words(make_client):
     client = await make_client([("GET", "/guilds/1", get_guild)])
     await client._request("GET", "/guilds/1", params={"with_counts": True, "x": False})
     assert seen == {"with_counts": "true", "x": "false"}
+
+
+async def test_none_query_params_are_left_out(make_client):
+    seen = {}
+
+    async def get_guild(request):
+        seen.update(request.query)
+        return web.json_response({"id": "1"}, headers=_rl_headers())
+
+    client = await make_client([("GET", "/guilds/1", get_guild)])
+    # aiohttp refuses None values, so they must be dropped before sending.
+    await client._request("GET", "/guilds/1", params={"with_counts": None, "x": 1})
+    assert seen == {"x": "1"}
+
+
+async def test_audit_log_reason_is_stripped_before_encoding(make_client):
+    seen = {}
+
+    async def kick(request):
+        seen["reason"] = request.headers.get("X-Audit-Log-Reason")
+        return web.Response(status=204, headers=_rl_headers())
+
+    client = await make_client([("DELETE", "/guilds/1/members/2", kick)])
+    await client._request(
+        "DELETE", "/guilds/1/members/2", headers={"X-Audit-Log-Reason": "  spam\n"}
+    )
+    # The trailing newline isn't sent as %0A.
+    assert seen["reason"] == "spam"

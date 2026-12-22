@@ -22,6 +22,29 @@ from operator import or_
 __all__ = ["Intents", "Permissions"]
 
 
+def _invert_keeping_unknown(value: int) -> int:
+    """Flip every bit of a flag value, including bits the library doesn't name.
+
+    :class:`enum.IntFlag` normally inverts only the members it knows about,
+    so ``perms & ~Permissions.SEND_MESSAGES`` would silently drop any bit
+    Discord added after this release. Inverting against a mask at least 64
+    bits wide (Discord's bitsets fit in 64 bits today) keeps those bits.
+
+    Parameters
+    ----------
+    value : int
+        The flag value to invert.
+
+    Returns
+    -------
+    int
+        ``~value``, limited to a non-negative number of at least 64 bits.
+    """
+    # Grow the mask if a value is ever wider than 64 bits, so no bit is lost.
+    width = max(64, value.bit_length())
+    return ~value & ((1 << width) - 1)
+
+
 class Intents(enum.IntFlag):
     """Which gateway events a bot wants to receive.
 
@@ -67,6 +90,16 @@ class Intents(enum.IntFlag):
     AUTO_MODERATION_EXECUTION = 1 << 21
     GUILD_MESSAGE_POLLS = 1 << 24
     DIRECT_MESSAGE_POLLS = 1 << 25
+
+    def __invert__(self) -> Intents:
+        """Flip every bit, keeping bits this library doesn't know about.
+
+        Returns
+        -------
+        Intents
+            The inverse, so ``value & ~flag`` removes only ``flag``.
+        """
+        return type(self)(_invert_keeping_unknown(int(self)))
 
     @classmethod
     def all(cls) -> Intents:
@@ -181,6 +214,16 @@ class Permissions(enum.IntFlag):
     USE_EXTERNAL_APPS = 1 << 50
     PIN_MESSAGES = 1 << 51
     BYPASS_SLOWMODE = 1 << 52
+
+    def __invert__(self) -> Permissions:
+        """Flip every bit, keeping bits this library doesn't know about.
+
+        Returns
+        -------
+        Permissions
+            The inverse, so ``value & ~flag`` removes only ``flag``.
+        """
+        return type(self)(_invert_keeping_unknown(int(self)))
 
     @classmethod
     def all(cls) -> Permissions:

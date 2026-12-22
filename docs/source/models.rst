@@ -223,16 +223,52 @@ Gateway events
 
 .. autoclass:: Ready
 
+.. autoclass:: PartialApplication
+
 .. autoclass:: UnavailableGuild
 
-.. autoclass:: MessageDelete
+.. autoclass:: RateLimited
 
-.. autoclass:: MessageDeleteBulk
+.. autoclass:: GuildAuditLogEntryCreate
 
 .. autoclass:: GuildMemberRemove
+
+.. autoclass:: GuildMembersChunk
 
 .. autoclass:: GuildBan
 
 .. autoclass:: GuildRoleEvent
 
 .. autoclass:: GuildRoleDelete
+
+.. autoclass:: PresenceUpdate
+
+.. autoclass:: InviteCreate
+
+.. autoclass:: InviteDelete
+
+.. autoclass:: AutoModerationActionExecution
+
+.. autoclass:: ChannelPinsUpdate
+
+.. autoclass:: ThreadDelete
+
+.. autoclass:: ThreadListSync
+
+.. autoclass:: ThreadMemberUpdate
+
+.. autoclass:: ThreadMembersUpdate
+
+.. autoclass:: TypingStart
+
+.. autoclass:: MessageDelete
+
+.. autoclass:: MessageDeleteBulk
+
+.. autoclass:: MessageReactionRemoveAll
+
+.. autoclass:: MessageReactionRemoveEmoji
+
+.. autoclass:: VoiceState
+
+.. autoclass:: VoiceServerUpdate

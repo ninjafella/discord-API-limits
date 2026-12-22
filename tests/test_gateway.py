@@ -8,6 +8,7 @@ events, close with a code, ...). The real :class:`Gateway` connects to it.
 import asyncio
 import json
 import logging
+import weakref
 
 import pytest
 from aiohttp import WSMsgType, web
@@ -122,8 +123,7 @@ class FakeDiscord:
 def fast_gateway(monkeypatch):
     """Skip Discord's 5s identify spacing and 1-5s invalid-session wait."""
     monkeypatch.setattr(Gateway, "_identify_interval", 0.0)
-    monkeypatch.setattr(Gateway, "_last_identify", {})
-    monkeypatch.setattr(Gateway, "_identify_locks", {})
+    monkeypatch.setattr(Gateway, "_identify_buckets", weakref.WeakKeyDictionary())
     monkeypatch.setattr(gateway_module.random, "uniform", lambda a, b: 0.0)
 
 
@@ -308,7 +308,7 @@ async def test_wait_for_with_check_and_timeout(fake_discord):
         assert message.id == 2
         with pytest.raises(asyncio.TimeoutError):
             await gateway.wait_for("GUILD_CREATE", timeout=0.05)
-        assert gateway._waiters["GUILD_CREATE"] == []  # cleaned up
+        assert "GUILD_CREATE" not in gateway._waiters  # cleaned up
     finally:
         await gateway.close()
         await task
@@ -532,3 +532,392 @@ def test_handlers_must_be_coroutines():
         @gateway.event
         async def not_named_on(data):
             pass
+
+
+# --- Robustness (found in review) -------------------------------------------
+
+
+def record_backoffs(monkeypatch, gateway):
+    """Replace the backoff wait with a counter of the failure count at each wait."""
+    seen = []
+
+    async def backoff():
+        seen.append(gateway._failures)
+        await asyncio.sleep(0)
+
+    monkeypatch.setattr(gateway, "_backoff", backoff)
+    return seen
+
+
+async def test_handler_with_wrong_signature_is_logged_not_fatal(fake_discord, caplog):
+    async def script(conn, index):
+        await conn.hello()
+        await conn.recv()
+        await conn.dispatch("READY", ready_for(fake), 1)
+        await conn.dispatch("MESSAGE_CREATE", MESSAGE, 2)
+        await conn.serve()
+
+    fake, client = await fake_discord(script)
+    gateway = Gateway(client, Intents.default())
+    messages = []
+
+    @gateway.event
+    async def on_ready():  # forgot the parameter
+        pass
+
+    @gateway.on("MESSAGE_CREATE")
+    async def on_message(message):
+        messages.append(message)
+
+    with caplog.at_level(logging.ERROR, logger="discord_limits.gateway"):
+        await run_until(gateway, lambda: messages)
+    assert "positional argument" in caplog.text
+
+
+async def test_close_before_hello_backs_off(fake_discord, monkeypatch):
+    async def script(conn, index):
+        await conn.ws.close(code=4000)
+
+    fake, client = await fake_discord(script)
+    gateway = Gateway(client, Intents.default())
+    seen = record_backoffs(monkeypatch, gateway)
+    await run_until(gateway, lambda: len(seen) >= 3)
+    assert seen[:3] == [1, 2, 3]  # every failed attempt waits longer
+
+
+async def test_close_after_identify_backs_off(fake_discord, monkeypatch):
+    async def script(conn, index):
+        await conn.hello()
+        await conn.recv()
+        await conn.ws.close(code=4008)  # rate limited
+
+    fake, client = await fake_discord(script)
+    gateway = Gateway(client, Intents.default())
+    seen = record_backoffs(monkeypatch, gateway)
+    await run_until(gateway, lambda: len(seen) >= 3)
+    assert seen[:3] == [1, 2, 3]
+
+
+async def test_failures_reset_once_ready(fake_discord, monkeypatch):
+    async def script(conn, index):
+        await conn.hello()
+        await conn.recv()
+        if index == 0:
+            await conn.ws.close(code=4000)  # fails before READY
+            return
+        await conn.dispatch("READY", ready_for(fake), 1)
+        await conn.serve()
+
+    fake, client = await fake_discord(script)
+    gateway = Gateway(client, Intents.default())
+    seen = record_backoffs(monkeypatch, gateway)
+    await run_until(gateway, lambda: gateway.session_id)
+    assert seen == [1] and gateway._failures == 0
+
+
+async def test_fatal_close_before_hello_raises(fake_discord):
+    async def script(conn, index):
+        await conn.ws.close(code=4004)  # bad token
+
+    fake, client = await fake_discord(script)
+    gateway = Gateway(client, Intents.default())
+    with pytest.raises(GatewayClosed) as info:
+        async with asyncio.timeout(5):
+            await gateway.connect()
+    assert info.value.code == 4004
+    assert len(fake.conns) == 1
+
+
+async def test_bad_hello_reconnects_with_resumable_code(fake_discord):
+    async def script(conn, index):
+        if index == 0:
+            await conn.send(OpCode.HELLO, {})  # no heartbeat_interval
+            await conn.serve()
+            return
+        await conn.hello()
+        await conn.recv()
+        await conn.dispatch("READY", ready_for(fake), 1)
+        await conn.serve()
+
+    fake, client = await fake_discord(script)
+    gateway = Gateway(client, Intents.default())
+    await run_until(gateway, lambda: gateway.session_id)
+    assert fake.closed_by_client[0] == 4000
+
+
+async def test_malformed_payloads_are_skipped(fake_discord, caplog):
+    async def script(conn, index):
+        await conn.hello()
+        await conn.recv()
+        await conn.ws.send_str("{not json")
+        await conn.ws.send_str("[1, 2]")
+        await conn.dispatch("READY", ready_for(fake), 1)
+        await conn.serve()
+
+    fake, client = await fake_discord(script)
+    gateway = Gateway(client, Intents.default())
+    with caplog.at_level(logging.WARNING, logger="discord_limits.gateway"):
+        await run_until(gateway, lambda: gateway.session_id)
+    assert len(fake.conns) == 1  # the connection survived
+    assert "valid JSON" in caplog.text
+
+
+async def test_malformed_ready_reconnects_without_ending_the_session(fake_discord):
+    async def script(conn, index):
+        await conn.hello()
+        await conn.recv()
+        if index == 0:
+            await conn.dispatch("READY", {"user": USER}, 1)  # no session_id
+        else:
+            await conn.dispatch("READY", ready_for(fake), 1)
+        await conn.serve()
+
+    fake, client = await fake_discord(script)
+    gateway = Gateway(client, Intents.default())
+    await run_until(gateway, lambda: gateway.session_id)
+    assert fake.closed_by_client[0] == 4000
+
+
+async def test_heartbeat_error_reconnects_and_resumes(fake_discord, monkeypatch):
+    received = []
+
+    async def script(conn, index):
+        await conn.hello(interval_ms=50)
+        received.append(await conn.recv())
+        if index == 0:
+            await conn.dispatch("READY", ready_for(fake), 4)
+        await conn.serve()
+
+    fake, client = await fake_discord(script)
+    gateway = Gateway(client, Intents.default())
+    real_send = gateway._send_heartbeat
+    calls = []
+
+    async def flaky(ws):
+        calls.append(1)
+        if len(calls) == 1:
+            raise ValueError("boom")
+        await real_send(ws)
+
+    monkeypatch.setattr(gateway, "_send_heartbeat", flaky)
+    await run_until(gateway, lambda: len(received) >= 2)
+    assert received[1]["op"] == OpCode.RESUME
+    assert fake.conns[0].close_code == 4000
+
+
+async def test_requested_heartbeat_restarts_the_interval():
+    client = discord_limits.DiscordClient("TOKEN", "bot", suppress_warnings=True)
+    gateway = Gateway(client, Intents.default())
+    gateway._heartbeat_wake = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    start = loop.time()
+    waiting = asyncio.create_task(gateway._wait_heartbeat_interval(0.2))
+    await asyncio.sleep(0.1)
+    gateway._heartbeat_wake.set()  # Discord asked for a beat at 0.1s
+    await waiting
+    assert loop.time() - start >= 0.29  # waited a full interval from then
+    await client.close()
+
+
+async def test_close_during_identify_wait_stops_connect(fake_discord, monkeypatch):
+    async def script(conn, index):
+        await conn.serve()
+
+    fake, client = await fake_discord(script)
+    monkeypatch.setattr(Gateway, "_identify_interval", 30.0)
+    gateway = Gateway(client, Intents.default())
+    other = Gateway(client, Intents.default())
+    await other._wait_for_identify_slot()  # the bucket's slot was just used
+    task = asyncio.create_task(gateway.connect())
+    await asyncio.sleep(0.1)
+    await gateway.close()
+    async with asyncio.timeout(1):
+        await task
+    assert fake.conns == []  # it never connected
+
+
+async def test_close_during_handshake_stops_connect(fake_discord, monkeypatch):
+    import aiohttp
+
+    identified = []
+
+    async def script(conn, index):
+        await conn.hello()
+        identified.append(await conn.recv())
+        await conn.serve()
+
+    fake, client = await fake_discord(script)
+    original = aiohttp.ClientSession.ws_connect
+
+    def slow_ws_connect(self, *args, **kwargs):
+        context = original(self, *args, **kwargs)
+
+        class Slow:
+            async def __aenter__(self_):
+                await asyncio.sleep(0.2)
+                return await context.__aenter__()
+
+            async def __aexit__(self_, *exc):
+                return await context.__aexit__(*exc)
+
+        return Slow()
+
+    monkeypatch.setattr(aiohttp.ClientSession, "ws_connect", slow_ws_connect)
+    gateway = Gateway(client, Intents.default())
+    task = asyncio.create_task(gateway.connect())
+    await asyncio.sleep(0.05)
+    await gateway.close()
+    async with asyncio.timeout(2):
+        await task
+    await asyncio.sleep(0.05)
+    assert not gateway.is_connected
+    assert [p for p in identified if p] == []  # never identified
+
+
+async def test_close_during_backoff_stops_connect(fake_discord, monkeypatch):
+    async def script(conn, index):
+        await conn.ws.close(code=4000)
+
+    fake, client = await fake_discord(script)
+    monkeypatch.setattr(gateway_module.random, "uniform", lambda a, b: 1.0)  # 2s backoff
+    gateway = Gateway(client, Intents.default())
+    task = asyncio.create_task(gateway.connect())
+    async with asyncio.timeout(2):
+        while not fake.conns:
+            await asyncio.sleep(0.01)
+    await asyncio.sleep(0.05)
+    await gateway.close()
+    async with asyncio.timeout(0.5):
+        await task
+
+
+async def test_gateway_lookup_failure_is_retried(fake_discord, monkeypatch):
+    import aiohttp
+
+    async def script(conn, index):
+        await conn.hello()
+        await conn.recv()
+        await conn.dispatch("READY", ready_for(fake), 1)
+        await conn.serve()
+
+    fake, client = await fake_discord(script)
+    gateway = Gateway(client, Intents.default())
+    real_refresh = gateway._refresh_gateway_info
+    attempts = []
+
+    async def flaky():
+        attempts.append(1)
+        if len(attempts) == 1:
+            raise aiohttp.ClientConnectionError("network down")
+        await real_refresh()
+
+    monkeypatch.setattr(gateway, "_refresh_gateway_info", flaky)
+    await run_until(gateway, lambda: gateway.session_id)
+    assert len(attempts) == 2
+
+
+async def test_oversized_identify_raises(fake_discord):
+    async def script(conn, index):
+        await conn.hello()
+        await conn.serve()
+
+    fake, client = await fake_discord(script)
+    presence = {"status": "online", "activities": [{"name": "x" * 5000, "type": 0}], "afk": False, "since": None}
+    gateway = Gateway(client, Intents.default(), presence=presence)
+    with pytest.raises(InvalidParams):
+        async with asyncio.timeout(5):
+            await gateway.connect()
+    assert len(fake.conns) == 1  # no reconnect loop
+
+
+async def test_wait_until_ready_resets_after_close(fake_discord):
+    async def script(conn, index):
+        await conn.hello()
+        await conn.recv()
+        await conn.dispatch("READY", ready_for(fake), 1)
+        await conn.serve()
+
+    fake, client = await fake_discord(script)
+    gateway = Gateway(client, Intents.default())
+    await run_until(gateway, lambda: gateway.session_id)
+    with pytest.raises(asyncio.TimeoutError):
+        await asyncio.wait_for(gateway.wait_until_ready(), 0.05)
+
+
+def test_gateway_works_across_event_loops():
+    """Identify locks and readiness mustn't be tied to the first event loop."""
+    client = discord_limits.DiscordClient("TOKEN", "bot", suppress_warnings=True)
+    gateways = [Gateway(client, Intents.default()) for _ in range(3)]
+
+    async def run():
+        await asyncio.gather(*(g._wait_for_identify_slot() for g in gateways))
+        gateways[0]._set_ready(True)
+        await gateways[0].wait_until_ready()
+        gateways[0]._set_ready(False)
+
+    asyncio.run(run())
+    asyncio.run(run())  # used to fail: "bound to a different event loop"
+
+
+async def test_command_validation():
+    client = discord_limits.DiscordClient("TOKEN", "bot", suppress_warnings=True)
+    gateway = Gateway(client, Intents.default())
+    with pytest.raises(InvalidParams):
+        await gateway.request_guild_members(1, user_ids=list(range(101)))
+    with pytest.raises(InvalidParams):
+        await gateway.request_guild_members(1, nonce="é" * 17)  # 34 bytes
+    with pytest.raises(ValueError):
+        await gateway.wait_for("*")
+
+    async def async_check(payload):
+        return True
+
+    with pytest.raises(TypeError):
+        await gateway.wait_for("READY", check=async_check)
+    with pytest.raises(InvalidParams):
+        Gateway(client, Intents.default(), large_threshold=251)
+    await client.close()
+
+
+async def test_more_commands_send_the_right_payloads(fake_discord):
+    received = []
+
+    async def script(conn, index):
+        await conn.hello()
+        await conn.recv()
+        await conn.dispatch("READY", ready_for(fake), 1)
+        for _ in range(4):
+            received.append(await conn.recv())
+        await conn.serve()
+
+    fake, client = await fake_discord(script)
+    gateway = Gateway(client, Intents.default())
+
+    @gateway.on("READY")
+    async def on_ready(data):
+        await gateway.request_guild_members(5, query="go", limit=10, nonce="n")
+        await gateway.update_voice_state(5, 6, self_deaf=True)
+        await gateway.request_soundboard_sounds([5])
+        await gateway.request_channel_info(5)
+
+    await run_until(gateway, lambda: len(received) == 4)
+    assert received[0]["op"] == OpCode.REQUEST_GUILD_MEMBERS
+    assert received[0]["d"] == {"guild_id": "5", "limit": 10, "presences": False, "query": "go", "nonce": "n"}
+    assert received[1]["d"] == {"guild_id": "5", "channel_id": "6", "self_mute": False, "self_deaf": True}
+    assert received[2] == {"op": 31, "d": {"guild_ids": ["5"]}}
+    assert received[3] == {"op": 43, "d": {"guild_id": "5", "fields": ["status", "voice_start_time"]}}
+
+
+async def test_remove_handler(fake_discord):
+    client = discord_limits.DiscordClient("TOKEN", "bot", suppress_warnings=True)
+    gateway = Gateway(client, Intents.default())
+
+    @gateway.event
+    async def on_message_create(message):
+        pass
+
+    gateway.remove_handler("message_create", on_message_create)
+    assert gateway._handlers["MESSAGE_CREATE"] == []
+    with pytest.raises(ValueError):
+        gateway.remove_handler("MESSAGE_CREATE", on_message_create)
+    await client.close()

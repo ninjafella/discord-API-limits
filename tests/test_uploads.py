@@ -268,3 +268,79 @@ async def test_sticker_lengths_are_checked(capture_client):
         await client.sticker.create_guild_sticker(
             1, "name", "tag", File(PNG, "a.png"), description="x"
         )
+
+
+# --- Review fixes -----------------------------------------------------------
+
+
+def test_attachments_accept_attachment_models():
+    from discord_limits.objects import Attachment
+
+    kept = Attachment.from_dict(
+        {"id": "123", "filename": "a.png", "size": 1, "url": "u", "proxy_url": "p"}
+    )
+    result = _attachments_for([File(b"x", "b.png")], [kept])
+    assert result[0]["id"] == "123"
+    assert result[1] == {"id": 0, "filename": "b.png"}
+
+
+def test_attachments_compare_ids_as_strings():
+    # The caller already described file 0, with its ID as a string.
+    result = _attachments_for([File(b"x", "b.png")], [{"id": "0", "filename": "keep"}])
+    assert result == [{"id": "0", "filename": "keep"}]
+
+
+async def test_non_ascii_filenames_are_not_percent_encoded(make_client):
+    seen = {}
+
+    async def create(request):
+        seen["body"] = await request.read()
+        return web.json_response(MESSAGE, headers=_rl_headers())
+
+    client = await make_client([("POST", "/channels/{cid}/messages", create)])
+    await client.channel.create_message(2, files=[File(PNG, "ü.png")])
+    assert 'filename="ü.png"'.encode("utf8") in seen["body"]
+    assert b"%C3%BC" not in seen["body"]
+
+
+async def test_more_than_ten_files_are_refused(make_client):
+    calls = []
+
+    async def create(request):
+        calls.append(request)
+        return web.json_response(MESSAGE, headers=_rl_headers())
+
+    client = await make_client([("POST", "/channels/{cid}/messages", create)])
+    files = [File(b"x", f"{i}.txt") for i in range(11)]
+    with pytest.raises(InvalidParams):
+        await client.channel.create_message(2, files=files)
+    assert calls == []  # refused before anything was sent
+    # Ten is still fine.
+    await client.channel.create_message(2, files=files[:10])
+    assert len(calls) == 1
+
+
+async def test_edit_message_accepts_attachment_models(capture_client):
+    client, calls = capture_client
+    message = Message.from_dict(
+        {
+            **MESSAGE,
+            "attachments": [
+                {"id": "123", "filename": "a.png", "size": 1, "url": "u", "proxy_url": "p"}
+            ],
+        }
+    )
+    await client.channel.edit_message(
+        1, 2, attachments=message.attachments, files=[File(b"x", "new.txt")]
+    )
+    sent = calls[-1]["json"]["attachments"]
+    assert sent[0]["id"] == "123"
+    assert sent[1] == {"id": 0, "filename": "new.txt"}
+
+
+def test_dump_handles_tuples_like_lists():
+    from discord_limits.objects.base import _dump
+
+    # Tuples become JSON lists, with models dumped and snowflakes as strings.
+    assert _dump((Embed(title="a"),)) == [Embed(title="a").to_dict()]
+    assert _dump((1, 2), snowflake=True) == ["1", "2"]

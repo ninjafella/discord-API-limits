@@ -555,7 +555,8 @@ def _dump(value: Any, *, snowflake: bool = False) -> Any:
     Parameters
     ----------
     value : Any
-        The Python value: a model, list, dict, datetime, enum or plain value.
+        The Python value: a model, list, tuple, dict, datetime, enum or
+        plain value.
     snowflake : bool, optional
         Whether the field holds snowflakes. If True, ints (and int dict keys)
         are sent as strings. By default False.
@@ -567,7 +568,9 @@ def _dump(value: Any, *, snowflake: bool = False) -> Any:
     """
     if isinstance(value, Model):
         return value.to_dict()
-    if isinstance(value, list):
+    # Tuples are dumped like lists (JSON has no tuple), so a field set to a
+    # tuple of models or snowflakes is still converted item by item.
+    if isinstance(value, (list, tuple)):
         return [_dump(v, snowflake=snowflake) for v in value]
     if isinstance(value, dict):
         return {

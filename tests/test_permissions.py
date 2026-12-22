@@ -248,3 +248,59 @@ def test_guild_permissions_for_shortcut():
     assert guild.permissions_for(member) == base_permissions(guild, member)
     channel = _channel((GUILD_ID, 0, P(0), P.SEND_MESSAGES))
     assert guild.permissions_for(member, channel) == channel_permissions(guild, member, channel)
+
+
+# --- Review fixes -----------------------------------------------------------
+
+
+def test_removing_a_flag_keeps_unknown_bits():
+    future = 1 << 53
+    perms = P(future | int(P.SEND_MESSAGES))
+    assert int(perms & ~P.SEND_MESSAGES) == future
+    # The same holds for intents.
+    intents = Intents(1 << 40 | int(Intents.GUILDS))
+    assert int(intents & ~Intents.GUILDS) == 1 << 40
+    # Inverting is still its own undo for known values.
+    assert ~~P.SEND_MESSAGES == P.SEND_MESSAGES
+
+
+def test_everyone_in_member_roles_isnt_applied_twice():
+    # Some payloads list the @everyone role (the server's ID) among the
+    # member's roles. Its overwrite must not then count as a role overwrite,
+    # where its allow would beat the Mods deny.
+    guild = _guild(everyone=P.VIEW_CHANNEL | P.SEND_MESSAGES | P.ATTACH_FILES)
+    channel = _channel(
+        (GUILD_ID, 0, P.ATTACH_FILES, P(0)),
+        (MODS, 0, P(0), P.ATTACH_FILES),
+    )
+    perms = channel_permissions(guild, _member(roles=[MODS, GUILD_ID]), channel)
+    assert P.ATTACH_FILES not in perms
+    # And the base permissions are the same with or without it listed.
+    assert base_permissions(guild, _member(roles=[MODS, GUILD_ID])) == base_permissions(
+        guild, _member(roles=[MODS])
+    )
+
+
+@pytest.mark.parametrize("channel_type", [2, 13])
+def test_voice_channel_without_connect_keeps_only_viewing(channel_type):
+    everyone = (
+        P.VIEW_CHANNEL
+        | P.CONNECT
+        | P.SPEAK
+        | P.SEND_MESSAGES
+        | P.SET_VOICE_CHANNEL_STATUS
+    )
+    guild = _guild(everyone=everyone, mods=P.MANAGE_CHANNELS)
+    channel = _channel((GUILD_ID, 0, P(0), P.CONNECT), type=channel_type)
+    perms = channel_permissions(guild, _member(roles=[MODS]), channel)
+    assert perms == P.VIEW_CHANNEL | P.SET_VOICE_CHANNEL_STATUS
+
+    # With CONNECT nothing is taken away.
+    open_channel = _channel(type=channel_type)
+    perms = channel_permissions(guild, _member(roles=[MODS]), open_channel)
+    assert P.SPEAK in perms and P.MANAGE_CHANNELS in perms
+
+
+def test_text_channel_ignores_the_connect_rule():
+    guild = _guild(everyone=P.VIEW_CHANNEL | P.SEND_MESSAGES)
+    assert P.SEND_MESSAGES in channel_permissions(guild, _member(), _channel(type=0))

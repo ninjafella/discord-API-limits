@@ -3,7 +3,7 @@ from typing import TYPE_CHECKING, Any, Dict, List, Optional, Sequence, Union
 from discord_limits.file import File, _attachments_for
 
 from discord_limits.errors import InvalidParams
-from discord_limits.objects import Embed, Message, Webhook
+from discord_limits.objects import Attachment, Embed, Message, Webhook
 
 if TYPE_CHECKING:
     from discord_limits import DiscordClient
@@ -454,7 +454,7 @@ class WebhookPaths:
         allowed_mentions: Any = None,
         components: Optional[List[Any]] = None,
         with_components: bool = False,
-        attachments: Optional[List[Dict[str, Any]]] = None,
+        attachments: Optional[Sequence[Union[Attachment, Dict[str, Any]]]] = None,
         files: Optional[Sequence[File]] = None,
     ) -> Message:
         """Edit a message the webhook sent.
@@ -481,13 +481,18 @@ class WebhookPaths:
         with_components : bool, optional
             Let a webhook that isn't owned by an application send
             non-interactive components, by default False
-        attachments : List[dict], optional
-            The existing attachments to keep, as attachment objects (at
-            least their ``id``). Attachments left out are removed. Leave as
-            None to keep them all, by default None
+        attachments : List[Attachment or dict], optional
+            Every existing attachment to keep, as the message's
+            :class:`~discord_limits.objects.Attachment` models or dicts (at
+            least their ``id``). The list *replaces* the message's
+            attachments: any left out are deleted. Leave as None to keep them
+            all, unless ``files`` is given (see below), by default None
         files : Sequence[File], optional
-            Files to upload with the message (see
-            :class:`~discord_limits.File`), by default None
+            New files to upload (see :class:`~discord_limits.File`), added
+            after ``attachments``. Sending files always sends an
+            ``attachments`` list, so the message's current attachments are
+            deleted unless they're passed in ``attachments`` too, for
+            example ``attachments=message.attachments``, by default None
 
         Returns
         -------
