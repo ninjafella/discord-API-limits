@@ -17,6 +17,8 @@ from .user import User
 __all__ = [
     "Attachment",
     "Message",
+    "MessagePin",
+    "MessagePins",
     "MessageReference",
     "MessageType",
     "Reaction",
@@ -351,3 +353,40 @@ class Message(Model):
         """
         ref = self.message_reference
         return ref is not None and ref.type == 0 and ref.message_id is not None
+
+
+@model
+class MessagePin(Model):
+    """A pinned message and when it was pinned.
+
+    See https://discord.com/developers/docs/resources/message#message-pin-object
+
+    Attributes
+    ----------
+    pinned_at : datetime.datetime
+        When the message was pinned.
+    message : Message
+        The pinned message.
+    """
+
+    pinned_at: datetime.datetime
+    message: Message
+
+
+@model
+class MessagePins(Model):
+    """A page of a channel's pinned messages, newest pin first.
+
+    See https://discord.com/developers/docs/resources/message#get-channel-pins
+
+    Attributes
+    ----------
+    items : list of MessagePin
+        The pins on this page.
+    has_more : bool
+        Whether there are older pins. Pass the last item's
+        :attr:`MessagePin.pinned_at` as ``before`` to get them.
+    """
+
+    items: list[MessagePin] = field(default_factory=list)
+    has_more: bool = False

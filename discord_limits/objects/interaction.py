@@ -16,6 +16,7 @@ __all__ = [
     "Interaction",
     "InteractionData",
     "InteractionDataOption",
+    "InteractionCallbackResponse",
     "InteractionType",
     "ResolvedData",
 ]
@@ -259,3 +260,38 @@ class Interaction(Model):
         if self.member is not None and self.member.user is not None:
             return self.member.user
         return self.user
+
+
+@model
+class InteractionCallbackResponse(Model):
+    """What Discord sends back for an interaction response sent with
+    ``with_response=True``.
+
+    See https://discord.com/developers/docs/interactions/receiving-and-responding#interaction-callback-interaction-callback-response-object
+
+    Attributes
+    ----------
+    interaction : dict
+        The interaction this was a response to: ``id``, ``type`` and, for
+        message responses, ``response_message_id`` and whether it was
+        ephemeral.
+    resource : dict or None
+        What the response created. For a message response, ``resource``
+        holds the ``message``; see :attr:`message`.
+    """
+
+    interaction: dict[str, Any] = field(default_factory=dict)
+    resource: dict[str, Any] | None = None
+
+    @property
+    def message(self) -> Message | None:
+        """The message the response created or updated, if any.
+
+        Returns
+        -------
+        Message or None
+            Set for ``CHANNEL_MESSAGE_WITH_SOURCE`` and ``UPDATE_MESSAGE``
+            responses.
+        """
+        data = (self.resource or {}).get("message")
+        return Message.from_dict(data) if data else None

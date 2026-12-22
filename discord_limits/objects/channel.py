@@ -21,6 +21,7 @@ __all__ = [
     "ChannelType",
     "ForumTag",
     "PermissionOverwrite",
+    "ThreadList",
     "ThreadMember",
     "ThreadMetadata",
 ]
@@ -323,3 +324,25 @@ class Channel(Model):
             True for announcement, public and private threads.
         """
         return self.type in _THREAD_TYPES
+
+
+@model
+class ThreadList(Model):
+    """A list of threads, as returned by the thread listing endpoints.
+
+    See https://discord.com/developers/docs/resources/channel#list-public-archived-threads-response-body
+
+    Attributes
+    ----------
+    threads : list of Channel
+        The threads.
+    members : list of ThreadMember
+        The current user's membership of each thread they have joined.
+    has_more : bool
+        Whether more threads can be fetched with the ``before`` parameter.
+        Always False for a server's active threads.
+    """
+
+    threads: list[Channel] = field(default_factory=list)
+    members: list[ThreadMember] = field(default_factory=list)
+    has_more: bool = False

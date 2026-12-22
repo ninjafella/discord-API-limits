@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+from dataclasses import field
 from typing import Any
 
 from .base import Model, Snowflake, model
 
-__all__ = ["User"]
+__all__ = ["Connection", "User"]
 
 # Base URL for avatars, icons and other images. Shared with guild.py.
 CDN = "https://cdn.discordapp.com"
@@ -146,3 +147,47 @@ class User(Model):
             Same as :attr:`display_name`.
         """
         return self.display_name
+
+
+@model
+class Connection(Model):
+    """An account the user has linked to Discord, such as Steam or GitHub.
+
+    Needs an OAuth2 token with the ``connections`` scope.
+
+    See https://discord.com/developers/docs/resources/user#connection-object
+
+    Attributes
+    ----------
+    id : str
+        The account's ID on the other service. Not a Discord snowflake.
+    name : str
+        The account's username on the other service.
+    type : str
+        The service, such as ``"steam"`` or ``"github"``.
+    revoked : bool
+        Whether the connection has been revoked.
+    integrations : list of dict
+        (Partial) server integrations that use this connection.
+    verified : bool
+        Whether the connection is verified.
+    friend_sync : bool
+        Whether friend sync is on.
+    show_activity : bool
+        Whether activity from the service is shown in presence updates.
+    two_way_link : bool
+        Whether the service also has a link back to the Discord account.
+    visibility : int
+        0 visible only to the user, 1 visible to everyone.
+    """
+
+    id: str
+    name: str = ""
+    type: str = ""
+    revoked: bool = False
+    integrations: list[dict[str, Any]] = field(default_factory=list)
+    verified: bool = False
+    friend_sync: bool = False
+    show_activity: bool = False
+    two_way_link: bool = False
+    visibility: int = 0

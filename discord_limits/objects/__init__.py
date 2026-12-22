@@ -7,13 +7,14 @@ one back into JSON with ``.to_dict()``. See :mod:`discord_limits.objects.base`.
 # Import order matters: models reference each other by name, so every module
 # must be loaded before the first payload is parsed.
 from .base import Model, ModelError, Snowflake, model
-from .user import User
+from .user import Connection, User
 from .emoji import Emoji
 from .channel import (
     Channel,
     ChannelType,
     ForumTag,
     PermissionOverwrite,
+    ThreadList,
     ThreadMember,
     ThreadMetadata,
 )
@@ -26,20 +27,72 @@ from .embed import (
     EmbedMedia,
     EmbedProvider,
 )
-from .message import Attachment, Message, MessageReference, MessageType, Reaction
+from .message import (
+    Attachment,
+    Message,
+    MessagePin,
+    MessagePins,
+    MessageReference,
+    MessageType,
+    Reaction,
+)
 from .interaction import (
     Interaction,
     InteractionData,
+    InteractionCallbackResponse,
     InteractionDataOption,
     InteractionType,
     ResolvedData,
 )
 from .reactions import MessageReactionAdd, MessageReactionRemove
+from .sticker import Sticker, StickerPack
+from .guild_resources import (
+    Ban,
+    BulkBan,
+    GuildPreview,
+    GuildTemplate,
+    GuildWidget,
+    GuildWidgetSettings,
+    Integration,
+    VanityURL,
+    VoiceRegion,
+    WelcomeScreen,
+    WelcomeScreenChannel,
+)
+from .webhook import FollowedChannel, Webhook
+from .application import (
+    Application,
+    ApplicationCommand,
+    ApplicationCommandOption,
+    ApplicationCommandOptionChoice,
+    ApplicationCommandPermission,
+    AuthorizationInformation,
+    GuildApplicationCommandPermissions,
+)
+from .auto_moderation import AutoModerationAction, AutoModerationRule
+from .scheduled_event import ScheduledEvent, ScheduledEventUser, StageInstance
+from .invite import Invite
+from .audit_log import AuditLog, AuditLogChange, AuditLogEntry
+from .gateway import GatewayBot, SessionStartLimit
 
 __all__ = [
+    "Application",
+    "ApplicationCommand",
+    "ApplicationCommandOption",
+    "ApplicationCommandOptionChoice",
+    "ApplicationCommandPermission",
     "Attachment",
+    "AuditLog",
+    "AuditLogChange",
+    "AuditLogEntry",
+    "AuthorizationInformation",
+    "AutoModerationAction",
+    "AutoModerationRule",
+    "Ban",
+    "BulkBan",
     "Channel",
     "ChannelType",
+    "Connection",
     "Embed",
     "EmbedAuthor",
     "EmbedField",
@@ -47,14 +100,26 @@ __all__ = [
     "EmbedMedia",
     "EmbedProvider",
     "Emoji",
+    "FollowedChannel",
     "ForumTag",
+    "GatewayBot",
     "Guild",
+    "GuildApplicationCommandPermissions",
+    "GuildPreview",
+    "GuildTemplate",
+    "GuildWidget",
+    "GuildWidgetSettings",
+    "Integration",
     "Interaction",
+    "InteractionCallbackResponse",
     "InteractionData",
     "InteractionDataOption",
     "InteractionType",
+    "Invite",
     "Member",
     "Message",
+    "MessagePin",
+    "MessagePins",
     "MessageReactionAdd",
     "MessageReactionRemove",
     "MessageReference",
@@ -65,9 +130,21 @@ __all__ = [
     "Reaction",
     "ResolvedData",
     "Role",
+    "ScheduledEvent",
+    "ScheduledEventUser",
+    "SessionStartLimit",
     "Snowflake",
+    "StageInstance",
+    "Sticker",
+    "StickerPack",
+    "ThreadList",
     "ThreadMember",
     "ThreadMetadata",
     "User",
+    "VanityURL",
+    "VoiceRegion",
+    "Webhook",
+    "WelcomeScreen",
+    "WelcomeScreenChannel",
     "model",
 ]

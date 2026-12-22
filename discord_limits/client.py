@@ -17,18 +17,22 @@ For every call, :meth:`DiscordClient._request`:
    requests per second limiter (interaction endpoints skip both).
 4. Records the response's ``X-RateLimit-*`` headers on the bucket, and
    raises the matching :mod:`~discord_limits.errors` exception for a 4xx or
-   5xx status.
+   5xx status. A successful body is read straight away, still inside the
+   bucket, so the connection goes back to the pool.
 5. On a 429 the bucket (or, for a global 429, every request) is paused for
    ``retry_after`` and the request is retried. A 5xx is retried with
    exponential backoff unless the method is ``POST``. Both stop after
    ``max_attempts``.
+6. Turns the JSON body into the model the path method asked for (see
+   :mod:`discord_limits.objects`), or returns ``None`` for an empty body.
 """
 
 import asyncio
 import logging
 import warnings
 from sys import version_info as python_version
-from typing import Dict, Optional
+from urllib.parse import quote
+from typing import Any, Dict, Literal, Mapping, Optional, TypeVar, overload
 
 from aiohttp import ClientResponse, ClientSession, ContentTypeError
 from aiohttp import __version__ as aiohttp_version
@@ -42,6 +46,7 @@ from .errors import (
     TooManyRequests,
     _ErrorHandler,
 )
+from .objects.base import Model
 from .paths import Paths
 from .rate_limits import BucketHandler, ClientRateLimits
 from .types import (
@@ -54,6 +59,9 @@ from .types import (
 __all__ = ["DiscordClient", "RequestMetrics"]
 
 logger = logging.getLogger(__name__)
+
+# The model type a path method asks ``_request`` to build.
+_M = TypeVar("_M", bound=Model)
 
 # Methods that are safe to send again after a 5xx. Repeating any of these
 # leaves Discord in the same state as sending it once (deleting a deleted
@@ -340,7 +348,7 @@ class DiscordClient(Paths):
         json: Optional[JSONDict],
         params: Optional[RequestParams],
         request_headers: RequestHeaders,
-    ) -> ClientResponse:
+    ) -> Any:
         """Make a single HTTP attempt under the bucket and global limits.
 
         Parameters
@@ -361,8 +369,9 @@ class DiscordClient(Paths):
 
         Returns
         -------
-        aiohttp.ClientResponse
-            The response, if its status is below 400.
+        Any
+            The decoded JSON body, the text of a non-JSON body, or ``None``
+            if the body is empty.
 
         Raises
         ------
@@ -396,19 +405,95 @@ class DiscordClient(Paths):
             # Checked inside the block so the bucket's limits are recorded
             # before the next waiting request is let in.
             await self._check_response(response, bucket, method, path, metadata)
-        return response
+            # Read the body before letting the next request in. Until the
+            # body has been read, aiohttp holds on to the connection.
+            return await self._read_body(response)
+
+    @staticmethod
+    async def _read_body(response: ClientResponse) -> Any:
+        """Read a successful response's body.
+
+        Parameters
+        ----------
+        response : aiohttp.ClientResponse
+            A response whose status is below 400.
+
+        Returns
+        -------
+        Any
+            The decoded JSON for a JSON body, the text for any other body,
+            or ``None`` when there is no body (for example a 204 No Content).
+        """
+        if response.status == 204:
+            # Most "do something" endpoints (delete, pin, add role, ...)
+            # answer 204 with nothing to read.
+            response.release()
+            return None
+        if response.content_type == "application/json":
+            return await response.json()
+        text = await response.text()
+        return text or None
+
+    # The overloads tell type checkers what each call returns: the model when
+    # ``model`` is given, a list of it with ``many=True``, otherwise Any.
+    @overload
+    async def _request(
+        self,
+        method: str,
+        path: str,
+        *,
+        headers: Optional[Mapping[str, Optional[str]]] = None,
+        json: Optional[Any] = None,
+        params: Optional[RequestParams] = None,
+        auth: bool = True,
+        metadata: Optional[str] = None,
+        model: type[_M],
+        many: Literal[False] = False,
+    ) -> _M: ...
+
+    @overload
+    async def _request(
+        self,
+        method: str,
+        path: str,
+        *,
+        headers: Optional[Mapping[str, Optional[str]]] = None,
+        json: Optional[Any] = None,
+        params: Optional[RequestParams] = None,
+        auth: bool = True,
+        metadata: Optional[str] = None,
+        model: type[_M],
+        many: Literal[True],
+    ) -> list[_M]: ...
+
+    @overload
+    async def _request(
+        self,
+        method: str,
+        path: str,
+        *,
+        headers: Optional[Mapping[str, Optional[str]]] = None,
+        json: Optional[Any] = None,
+        params: Optional[RequestParams] = None,
+        auth: bool = True,
+        metadata: Optional[str] = None,
+        model: None = None,
+        many: bool = False,
+    ) -> Any: ...
 
     async def _request(
         self,
         method: str,
         path: str,
         *,
-        headers: Optional[RequestHeaders] = None,
-        json: Optional[JSONDict] = None,
+        headers: Optional[Mapping[str, Optional[str]]] = None,
+        json: Optional[Any] = None,
         params: Optional[RequestParams] = None,
         auth: bool = True,
         metadata: Optional[str] = None,
-    ) -> ClientResponse:
+        model: Optional[type[Model]] = None,
+        many: bool = False,
+    ) -> Any:
         """Send a request to the Discord API with rate limiting and retries.
 
         This is what every path method calls. It is internal; use the path
@@ -427,13 +512,15 @@ class DiscordClient(Paths):
         path : str
             The API path relative to the versioned base URL, e.g.
             ``"/channels/123/messages"``.
-        headers : dict of str to str or None, optional
+        headers : Mapping of str to str or None, optional
             Extra headers. Entries whose value is ``None`` are dropped, which
             lets callers pass optional headers such as
             ``{"X-Audit-Log-Reason": reason}`` without checking ``reason``
-            first. The dict is copied, not modified.
-        json : dict or None, optional
-            The JSON body.
+            first. ``X-Audit-Log-Reason`` is URL-encoded, as Discord
+            requires. The mapping is copied, not modified.
+        json : dict, list or None, optional
+            The JSON body. A few endpoints, such as bulk overwriting
+            application commands, take a JSON array.
         params : dict or None, optional
             Query-string parameters.
         auth : bool, optional
@@ -441,11 +528,19 @@ class DiscordClient(Paths):
         metadata : str or None, optional
             Extra text that puts otherwise identical requests in different
             buckets.
+        model : type of Model or None, optional
+            The model to build from the response body. ``None`` (the
+            default) returns the decoded JSON unchanged.
+        many : bool, optional
+            Whether the body is a JSON array of ``model`` objects. Default
+            ``False``.
 
         Returns
         -------
-        aiohttp.ClientResponse
-            The successful response.
+        Any
+            ``model.from_dict(body)``, a list of models with ``many=True``,
+            or the decoded body when ``model`` is ``None``. ``None`` if the
+            response had no body.
 
         Raises
         ------
@@ -459,15 +554,29 @@ class DiscordClient(Paths):
         ResponseError
             For a 4xx response other than 429, or a 5xx response to a
             ``POST`` (a subclass matching the status).
+        ModelError
+            If the body is missing a field ``model`` requires.
         """
         if self._closed:
             raise ClientClosed("This client has been closed. Create a new one.")
 
         await self._ensure_session()
 
-        # Copy so we never mutate the caller's dict. The client's own headers
-        # are applied last and so override any caller value for the same key.
-        request_headers: RequestHeaders = dict(headers or {})
+        # Build a fresh dict so the caller's mapping is never changed. Path
+        # methods pass optional headers unconditionally (for example
+        # ``X-Audit-Log-Reason`` when no reason was given), so entries whose
+        # value is None are dropped: aiohttp refuses non-str header values.
+        request_headers: RequestHeaders = {
+            k: v for k, v in (headers or {}).items() if v is not None
+        }
+
+        reason = request_headers.get("X-Audit-Log-Reason")
+        if reason is not None:
+            # Discord requires the audit log reason to be URL-encoded, and an
+            # HTTP header can't carry non-ASCII text such as emoji anyway.
+            request_headers["X-Audit-Log-Reason"] = quote(reason, safe=" ")
+
+        # The client's own headers go last and so override any caller value.
         request_headers.update(
             {
                 "User-Agent": self._user_agent,
@@ -483,13 +592,6 @@ class DiscordClient(Paths):
                 )
             request_headers["Authorization"] = self.token
 
-        # Drop headers with a ``None`` value. Path methods pass optional
-        # headers unconditionally (e.g. ``X-Audit-Log-Reason`` when no reason
-        # was given), and aiohttp refuses to send non-str header values.
-        request_headers = {
-            k: v for k, v in request_headers.items() if v is not None
-        }
-
         self.metrics.requests_total += 1
         self.metrics.requests_processing += 1
         try:
@@ -498,7 +600,7 @@ class DiscordClient(Paths):
                 if attempt:
                     self.metrics.retries += 1
                 try:
-                    response = await self._perform(
+                    data = await self._perform(
                         method, path, metadata, json, params, request_headers
                     )
                 except TooManyRequests as e:
@@ -532,7 +634,11 @@ class DiscordClient(Paths):
                         await asyncio.sleep(backoff)
                 else:
                     self.metrics.requests_successful += 1
-                    return response
+                    if model is None or data is None:
+                        return data
+                    if many:
+                        return [model.from_dict(item) for item in data]
+                    return model.from_dict(data)
 
             raise MaxAttemptsReached(
                 f"Gave up on {method} {path} after {self.max_attempts} attempts"

@@ -39,7 +39,7 @@ async def test_session_reused_across_requests(make_client):
     await client._request("GET", "/ok")
     r3 = await client._request("GET", "/ok")
 
-    assert (await r3.json())["ok"] is True
+    assert r3["ok"] is True
     # Regression for the "session closed after first request" bug.
     assert client._session is not None and not client._session.closed
     assert client.metrics.get_stats()["successful"] == 3
@@ -99,7 +99,7 @@ async def test_429_is_retried_and_succeeds(make_client, sleep_spy):
     client = await make_client([("GET", "/rl", rl)])
     r = await client._request("GET", "/rl")
 
-    assert (await r.json())["recovered"] is True
+    assert r["recovered"] is True
     assert 0.05 in sleep_spy  # honoured the body retry_after
     assert client.metrics.get_stats()["rate_limits"] == 1
 
@@ -129,7 +129,7 @@ async def test_5xx_is_retried_with_backoff(make_client, sleep_spy):
     client = await make_client([("GET", "/se", se)])
     r = await client._request("GET", "/se")
 
-    assert (await r.json())["recovered"] is True
+    assert r["recovered"] is True
     # First retry backoff is min(2**0, 30) == 1 second.
     assert 1 in sleep_spy
 
@@ -141,7 +141,7 @@ async def test_missing_bucket_header_is_handled(make_client):
 
     client = await make_client([("GET", "/nb", no_bucket)])
     r = await client._request("GET", "/nb")
-    assert (await r.json())["ok"] is True
+    assert r["ok"] is True
     # One bucket, keyed by the route since Discord sent no hash.
     assert list(client.rate_limits.buckets) == ["GET /nb:"]
     assert client.rate_limits.route_hashes == {}
@@ -198,7 +198,7 @@ async def test_concurrent_first_requests_share_one_bucket(make_client):
         *[client._request("GET", "/new") for _ in range(5)]
     )
 
-    bodies = [await r.json() for r in responses]
+    bodies = list(responses)
     assert all(b["ok"] for b in bodies)
     # Until the limits are known, the first request runs alone.
     assert state["first_alone"] is True
