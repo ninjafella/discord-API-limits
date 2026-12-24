@@ -1,4 +1,4 @@
-from typing import TYPE_CHECKING, Any, List, Optional
+from typing import TYPE_CHECKING, Any
 
 from discord_limits.objects import AutoModerationRule
 
@@ -18,7 +18,7 @@ class AutoModerationPaths:
     def __init__(self, client: "DiscordClient"):
         self._client = client
 
-    async def list_auto_moderation_rules(self, guild_id: int) -> List[AutoModerationRule]:
+    async def list_auto_moderation_rules(self, guild_id: int) -> list[AutoModerationRule]:
         """Get every rule currently configured for a guild.
 
         Parameters
@@ -57,7 +57,7 @@ class AutoModerationPaths:
         return await self._client._request("GET", path, model=AutoModerationRule)
 
     async def create_auto_moderation_rule(
-        self, guild_id: int, reason: Optional[str] = None, **options: Any
+        self, guild_id: int, reason: str | None = None, **options: Any
     ) -> AutoModerationRule:
         """Create a new rule.
 
@@ -89,7 +89,7 @@ class AutoModerationPaths:
         )
 
     async def modify_auto_moderation_rule(
-        self, guild_id: int, rule_id: int, reason: Optional[str] = None, **options: Any
+        self, guild_id: int, rule_id: int, reason: str | None = None, **options: Any
     ) -> AutoModerationRule:
         """Modify an existing rule.
 
@@ -124,7 +124,7 @@ class AutoModerationPaths:
         )
 
     async def delete_auto_moderation_rule(
-        self, guild_id: int, rule_id: int, reason: Optional[str] = None
+        self, guild_id: int, rule_id: int, reason: str | None = None
     ) -> None:
         """Delete a rule.
 

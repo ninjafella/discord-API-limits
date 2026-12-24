@@ -39,7 +39,7 @@ for the same reason.
 from __future__ import annotations
 
 import datetime
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING
 
 from .flags import Permissions
 
@@ -73,7 +73,7 @@ _NEEDS_SEND_MESSAGES = (
 )
 
 
-def _member_id(member: Member, user_id: Optional[int]) -> Optional[int]:
+def _member_id(member: Member, user_id: int | None) -> int | None:
     """Find the member's user ID.
 
     Parameters
@@ -108,10 +108,10 @@ def _is_timed_out(member: Member) -> bool:
         True if ``communication_disabled_until`` is in the future.
     """
     until = member.communication_disabled_until
-    return until is not None and until > datetime.datetime.now(datetime.timezone.utc)
+    return until is not None and until > datetime.datetime.now(datetime.UTC)
 
 
-def _server_permissions(guild: Guild, member: Member, user_id: Optional[int]) -> Permissions:
+def _server_permissions(guild: Guild, member: Member, user_id: int | None) -> Permissions:
     """Server-level permissions, before any timeout is applied.
 
     Parameters
@@ -151,7 +151,7 @@ def _server_permissions(guild: Guild, member: Member, user_id: Optional[int]) ->
 
 
 def base_permissions(
-    guild: Guild, member: Member, *, user_id: Optional[int] = None
+    guild: Guild, member: Member, *, user_id: int | None = None
 ) -> Permissions:
     """A member's server-wide permissions, ignoring channel overwrites.
 
@@ -197,8 +197,8 @@ def channel_permissions(
     member: Member,
     channel: Channel,
     *,
-    parent: Optional[Channel] = None,
-    user_id: Optional[int] = None,
+    parent: Channel | None = None,
+    user_id: int | None = None,
 ) -> Permissions:
     """A member's permissions in one channel, overwrites included.
 

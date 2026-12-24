@@ -6,7 +6,6 @@ from multidict import CIMultiDict
 from discord_limits.errors import (
     BadRequest,
     ErrorContext,
-    _ErrorHandler,
     Forbidden,
     GatewayUnavailable,
     InternalServerError,
@@ -16,6 +15,7 @@ from discord_limits.errors import (
     TooManyRequests,
     Unauthorized,
     UnknownError,
+    _ErrorHandler,
 )
 
 

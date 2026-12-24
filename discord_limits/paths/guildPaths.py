@@ -6,7 +6,7 @@ Every method returns a typed model from :mod:`discord_limits.objects` (or
 """
 
 import datetime
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, TypeVar, Union
+from typing import TYPE_CHECKING, Any, TypeVar
 
 from discord_limits.errors import InvalidParams
 from discord_limits.flags import Permissions
@@ -39,7 +39,7 @@ if TYPE_CHECKING:
 ISO8601_timestamp = TypeVar("ISO8601_timestamp", str, bytes)
 
 # A timestamp the caller may give either pre-formatted or as a datetime.
-_Timestamp = Union[str, datetime.datetime]
+_Timestamp = str | datetime.datetime
 
 
 def _iso(value: _Timestamp) -> str:
@@ -118,7 +118,7 @@ class GuildPaths:
         return await self._client._request("GET", path, model=GuildPreview)
 
     async def edit_guild(
-        self, guild_id: int, reason: Optional[str] = None, **options: Any
+        self, guild_id: int, reason: str | None = None, **options: Any
     ) -> Guild:
         """Edit a guild's settings. Requires ``MANAGE_GUILD``.
 
@@ -149,7 +149,7 @@ class GuildPaths:
         """
         path = f"/guilds/{guild_id}"
 
-        payload: Dict[str, Any] = {}
+        payload: dict[str, Any] = {}
 
         payload.update(
             {k: v for k, v in options.items() if v is not None}
@@ -163,7 +163,7 @@ class GuildPaths:
             model=Guild,
         )
 
-    async def get_guild_channels(self, guild_id: int) -> List[Channel]:
+    async def get_guild_channels(self, guild_id: int) -> list[Channel]:
         """Get a guild's channels.
 
         Threads are not included (see :meth:`get_active_threads`), nor are
@@ -183,7 +183,7 @@ class GuildPaths:
         return await self._client._request("GET", path, model=Channel, many=True)
 
     async def create_channel(
-        self, guild_id: int, name: str, *, reason: Optional[str] = None, **options: Any
+        self, guild_id: int, name: str, *, reason: str | None = None, **options: Any
     ) -> Channel:
         """Create a channel in a guild. Requires ``MANAGE_CHANNELS``.
 
@@ -213,7 +213,7 @@ class GuildPaths:
         """
         path = f"/guilds/{guild_id}/channels"
 
-        payload: Dict[str, Any] = {
+        payload: dict[str, Any] = {
             "name": name,
         }
 
@@ -236,7 +236,7 @@ class GuildPaths:
         position: int,
         sync_permissions: bool,
         parent_id: int,
-        reason: Optional[str] = None,
+        reason: str | None = None,
     ) -> None:
         """Move a channel in the guild's channel list. Requires ``MANAGE_CHANNELS``.
 
@@ -260,7 +260,7 @@ class GuildPaths:
 
         # Discord expects a JSON *array* of position changes, even for one
         # channel. A bare object is rejected.
-        payload: List[Dict[str, Any]] = [
+        payload: list[dict[str, Any]] = [
             {
                 "id": channel_id,
                 "position": position,
@@ -309,8 +309,8 @@ class GuildPaths:
         return await self._client._request("GET", path, model=Member)
 
     async def get_members(
-        self, guild_id: int, limit: int = 1, after: Optional[int] = None
-    ) -> List[Member]:
+        self, guild_id: int, limit: int = 1, after: int | None = None
+    ) -> list[Member]:
         """Get a page of a guild's members, sorted by user ID.
 
         Needs the ``GUILD_MEMBERS`` privileged intent to be enabled for the
@@ -336,12 +336,12 @@ class GuildPaths:
             If the limit is not between 1 and 1000.
         """
         # Discord's documented range for this endpoint.
-        if 1 > limit or limit > 1000:
+        if limit < 1 or limit > 1000:
             raise InvalidParams("limit must be between 1 and 1000")
 
         path = f"/guilds/{guild_id}/members"
 
-        params: Dict[str, Any] = {
+        params: dict[str, Any] = {
             "limit": limit,
         }
         if after is not None:
@@ -353,7 +353,7 @@ class GuildPaths:
 
     async def search_guild_members(
         self, guild_id: int, query: str, limit: int = 1
-    ) -> List[Member]:
+    ) -> list[Member]:
         """Search a guild's members by username or nickname prefix.
 
         Parameters
@@ -376,12 +376,12 @@ class GuildPaths:
             If the limit is not between 1 and 1000.
         """
         # Discord's documented range for this endpoint.
-        if 1 > limit or limit > 1000:
+        if limit < 1 or limit > 1000:
             raise InvalidParams("limit must be between 1 and 1000")
 
         path = f"/guilds/{guild_id}/members/search"
 
-        params: Dict[str, Any] = {
+        params: dict[str, Any] = {
             "limit": limit,
             "query": query,
         }
@@ -394,11 +394,11 @@ class GuildPaths:
         guild_id: int,
         user_id: int,
         access_token: str,
-        nick: Optional[str] = None,
-        roles: Optional[List[int]] = None,
+        nick: str | None = None,
+        roles: list[int] | None = None,
         mute: bool = False,
         deaf: bool = False,
-    ) -> Optional[Member]:
+    ) -> Member | None:
         """Add a user to a guild with an OAuth2 access token.
 
         The bot must be in the guild and have ``CREATE_INSTANT_INVITE``.
@@ -430,7 +430,7 @@ class GuildPaths:
         """
         path = f"/guilds/{guild_id}/members/{user_id}"
 
-        payload: Dict[str, Any] = {
+        payload: dict[str, Any] = {
             "access_token": access_token,
             "mute": mute,
             "deaf": deaf,
@@ -448,14 +448,14 @@ class GuildPaths:
         self,
         user_id: int,
         guild_id: int,
-        nick: Optional[str] = None,
-        roles: Optional[List[int]] = None,
-        mute: Optional[bool] = None,
-        deafen: Optional[bool] = None,
-        channel_id: Optional[int] = None,
-        timeout: Optional[_Timestamp] = None,
-        reason: Optional[str] = None,
-        flags: Optional[int] = None,
+        nick: str | None = None,
+        roles: list[int] | None = None,
+        mute: bool | None = None,
+        deafen: bool | None = None,
+        channel_id: int | None = None,
+        timeout: _Timestamp | None = None,
+        reason: str | None = None,
+        flags: int | None = None,
     ) -> Member:
         """Modify a member in a guild.
 
@@ -495,7 +495,7 @@ class GuildPaths:
             The updated member.
         """
         path = f"/guilds/{guild_id}/members/{user_id}"
-        payload: Dict[str, Any] = {}
+        payload: dict[str, Any] = {}
         if nick is not None:
             payload["nick"] = nick
         if roles is not None:
@@ -520,7 +520,7 @@ class GuildPaths:
         )
 
     async def modify_current_member(
-        self, guild_id: int, nick: Optional[str], reason: Optional[str] = None
+        self, guild_id: int, nick: str | None, reason: str | None = None
     ) -> Member:
         """Change the current user's nickname in a guild.
 
@@ -540,7 +540,7 @@ class GuildPaths:
             The current user's updated member object.
         """
         path = f"/guilds/{guild_id}/members/@me"
-        payload: Dict[str, Any] = {"nick": nick}
+        payload: dict[str, Any] = {"nick": nick}
         return await self._client._request(
             "PATCH",
             path,
@@ -550,7 +550,7 @@ class GuildPaths:
         )
 
     async def add_role(
-        self, guild_id: int, user_id: int, role_id: int, reason: Optional[str] = None
+        self, guild_id: int, user_id: int, role_id: int, reason: str | None = None
     ) -> None:
         """Add a role to a member in a guild. Requires ``MANAGE_ROLES``.
 
@@ -569,7 +569,7 @@ class GuildPaths:
         await self._client._request("PUT", path, headers={"X-Audit-Log-Reason": reason})
 
     async def remove_role(
-        self, guild_id: int, user_id: int, role_id: int, reason: Optional[str] = None
+        self, guild_id: int, user_id: int, role_id: int, reason: str | None = None
     ) -> None:
         """Remove a role from a member in a guild. Requires ``MANAGE_ROLES``.
 
@@ -590,7 +590,7 @@ class GuildPaths:
         )
 
     async def kick(
-        self, user_id: int, guild_id: int, reason: Optional[str] = None
+        self, user_id: int, guild_id: int, reason: str | None = None
     ) -> None:
         """Kick a member from a guild. Requires ``KICK_MEMBERS``.
 
@@ -612,9 +612,9 @@ class GuildPaths:
         self,
         guild_id: int,
         limit: int = 1000,
-        before: Optional[int] = None,
-        after: Optional[int] = None,
-    ) -> List[Ban]:
+        before: int | None = None,
+        after: int | None = None,
+    ) -> list[Ban]:
         """Get a page of a guild's bans, sorted by user ID.
 
         Requires ``BAN_MEMBERS`` or ``VIEW_AUDIT_LOG``.
@@ -642,11 +642,11 @@ class GuildPaths:
             If the limit is not between 1 and 1000.
         """
         # Discord caps a page at 1000 bans.
-        if 1 > limit or limit > 1000:
+        if limit < 1 or limit > 1000:
             raise InvalidParams("limit must be between 1 and 1000")
 
         path = f"/guilds/{guild_id}/bans"
-        params: Dict[str, Any] = {
+        params: dict[str, Any] = {
             "limit": limit,
         }
         if before is not None:
@@ -681,8 +681,8 @@ class GuildPaths:
         user_id: int,
         guild_id: int,
         delete_message_days: int = 0,
-        reason: Optional[str] = None,
-        delete_message_seconds: Optional[int] = None,
+        reason: str | None = None,
+        delete_message_seconds: int | None = None,
     ) -> None:
         """Ban a user from a guild. Requires ``BAN_MEMBERS``.
 
@@ -709,16 +709,16 @@ class GuildPaths:
             If the message deletion window is out of range.
         """
         if delete_message_seconds is None:
-            if 0 > delete_message_days or delete_message_days > 7:
+            if delete_message_days < 0 or delete_message_days > 7:
                 raise InvalidParams("delete_message_days must be between 0 and 7")
             # Only send the non-deprecated field.
             delete_message_seconds = delete_message_days * 86400
-        if 0 > delete_message_seconds or delete_message_seconds > 604800:
+        if delete_message_seconds < 0 or delete_message_seconds > 604800:
             raise InvalidParams("delete_message_seconds must be between 0 and 604800")
 
         path = f"/guilds/{guild_id}/bans/{user_id}"
 
-        payload: Dict[str, Any] = {
+        payload: dict[str, Any] = {
             "delete_message_seconds": delete_message_seconds,
         }
 
@@ -729,9 +729,9 @@ class GuildPaths:
     async def bulk_ban(
         self,
         guild_id: int,
-        user_ids: List[int],
-        delete_message_seconds: Optional[int] = None,
-        reason: Optional[str] = None,
+        user_ids: list[int],
+        delete_message_seconds: int | None = None,
+        reason: str | None = None,
     ) -> BulkBan:
         """Ban up to 200 users from a guild in one request.
 
@@ -766,9 +766,9 @@ class GuildPaths:
             raise InvalidParams("user_ids must contain between 1 and 200 IDs")
 
         path = f"/guilds/{guild_id}/bulk-ban"
-        payload: Dict[str, Any] = {"user_ids": list(user_ids)}
+        payload: dict[str, Any] = {"user_ids": list(user_ids)}
         if delete_message_seconds is not None:
-            if 0 > delete_message_seconds or delete_message_seconds > 604800:
+            if delete_message_seconds < 0 or delete_message_seconds > 604800:
                 raise InvalidParams(
                     "delete_message_seconds must be between 0 and 604800"
                 )
@@ -783,7 +783,7 @@ class GuildPaths:
         )
 
     async def unban(
-        self, user_id: int, guild_id: int, *, reason: Optional[str] = None
+        self, user_id: int, guild_id: int, *, reason: str | None = None
     ) -> None:
         """Remove a user's ban from a guild. Requires ``BAN_MEMBERS``.
 
@@ -801,7 +801,7 @@ class GuildPaths:
             "DELETE", path, headers={"X-Audit-Log-Reason": reason}
         )
 
-    async def get_roles(self, guild_id: int) -> List[Role]:
+    async def get_roles(self, guild_id: int) -> list[Role]:
         """Get all roles in a guild.
 
         Parameters
@@ -838,15 +838,15 @@ class GuildPaths:
     async def create_role(
         self,
         guild_id: int,
-        name: Optional[str] = None,
-        permissions: Optional[Union[Permissions, int, str]] = None,
-        colour: Optional[int] = None,
-        hoist: Optional[bool] = None,
-        unicode_emoji: Optional[str] = None,
-        mentionable: Optional[bool] = None,
-        reason: Optional[str] = None,
-        icon: Optional[str] = None,
-        colors: Optional[Dict[str, Any]] = None,
+        name: str | None = None,
+        permissions: Permissions | int | str | None = None,
+        colour: int | None = None,
+        hoist: bool | None = None,
+        unicode_emoji: str | None = None,
+        mentionable: bool | None = None,
+        reason: str | None = None,
+        icon: str | None = None,
+        colors: dict[str, Any] | None = None,
     ) -> Role:
         """Create a role in a guild. Requires ``MANAGE_ROLES``.
 
@@ -887,7 +887,7 @@ class GuildPaths:
             The new role.
         """
         path = f"/guilds/{guild_id}/roles"
-        payload: Dict[str, Any] = {}
+        payload: dict[str, Any] = {}
         if name is not None:
             payload["name"] = name
         if permissions is not None:
@@ -914,8 +914,8 @@ class GuildPaths:
         )
 
     async def move_role_position(
-        self, guild_id: int, role_id: int, position: int, reason: Optional[str] = None
-    ) -> List[Role]:
+        self, guild_id: int, role_id: int, position: int, reason: str | None = None
+    ) -> list[Role]:
         """Move a role to a new position in a guild. Requires ``MANAGE_ROLES``.
 
         Parameters
@@ -936,7 +936,7 @@ class GuildPaths:
         """
         path = f"/guilds/{guild_id}/roles"
         # Discord expects a JSON *array* of position changes, even for one role.
-        payload: List[Dict[str, Any]] = [{"id": role_id, "position": position}]
+        payload: list[dict[str, Any]] = [{"id": role_id, "position": position}]
         return await self._client._request(
             "PATCH",
             path,
@@ -947,7 +947,7 @@ class GuildPaths:
         )
 
     async def edit_role(
-        self, guild_id: int, role_id: int, reason: Optional[str] = None, **fields: Any
+        self, guild_id: int, role_id: int, reason: str | None = None, **fields: Any
     ) -> Role:
         """Edit a role in a guild. Requires ``MANAGE_ROLES``.
 
@@ -982,7 +982,7 @@ class GuildPaths:
         )
 
     async def delete_role(
-        self, guild_id: int, role_id: int, reason: Optional[str] = None
+        self, guild_id: int, role_id: int, reason: str | None = None
     ) -> None:
         """Delete a role from a guild. Requires ``MANAGE_ROLES``.
 
@@ -1001,8 +1001,8 @@ class GuildPaths:
         )
 
     async def estimate_pruned_members(
-        self, guild_id: int, days: int = 7, roles: Optional[List[int]] = None
-    ) -> Optional[int]:
+        self, guild_id: int, days: int = 7, roles: list[int] | None = None
+    ) -> int | None:
         """Count the members a prune would remove, without removing them.
 
         Requires ``MANAGE_GUILD`` and ``KICK_MEMBERS``. By default only
@@ -1028,12 +1028,12 @@ class GuildPaths:
             If the days parameter is not between 1 and 30.
         """
         # Discord's documented range for prune.
-        if 1 > days or days > 30:
+        if days < 1 or days > 30:
             raise InvalidParams("days must be between 1 and 30")
 
         path = f"/guilds/{guild_id}/prune"
 
-        params: Dict[str, Any] = {
+        params: dict[str, Any] = {
             "days": days,
         }
         if roles:
@@ -1049,9 +1049,9 @@ class GuildPaths:
         guild_id: int,
         days: int = 7,
         compute_prune_count: bool = False,
-        roles: Optional[List[int]] = None,
-        reason: Optional[str] = None,
-    ) -> Optional[int]:
+        roles: list[int] | None = None,
+        reason: str | None = None,
+    ) -> int | None:
         """Remove inactive members from a guild.
 
         Requires ``MANAGE_GUILD`` and ``KICK_MEMBERS``. By default only
@@ -1084,12 +1084,12 @@ class GuildPaths:
             If the days parameter is not between 1 and 30.
         """
         # Discord's documented range for prune.
-        if 1 > days or days > 30:
+        if days < 1 or days > 30:
             raise InvalidParams("days must be between 1 and 30")
 
         path = f"/guilds/{guild_id}/prune"
 
-        payload: Dict[str, Any] = {
+        payload: dict[str, Any] = {
             "days": days,
             "compute_prune_count": compute_prune_count,
         }
@@ -1103,7 +1103,7 @@ class GuildPaths:
         )
         return data["pruned"]
 
-    async def get_voice_regions(self, guild_id: int) -> List[VoiceRegion]:
+    async def get_voice_regions(self, guild_id: int) -> list[VoiceRegion]:
         """Get the voice regions available to a guild.
 
         Unlike the global list, this includes VIP regions when the guild has
@@ -1122,7 +1122,7 @@ class GuildPaths:
         path = f"/guilds/{guild_id}/regions"
         return await self._client._request("GET", path, model=VoiceRegion, many=True)
 
-    async def get_guild_invites(self, guild_id: int) -> List[Invite]:
+    async def get_guild_invites(self, guild_id: int) -> list[Invite]:
         """Get a guild's invites. Requires ``MANAGE_GUILD`` or ``VIEW_AUDIT_LOG``.
 
         Invite metadata (uses, max age, ...) is only included with
@@ -1141,7 +1141,7 @@ class GuildPaths:
         path = f"/guilds/{guild_id}/invites"
         return await self._client._request("GET", path, model=Invite, many=True)
 
-    async def get_guild_integrations(self, guild_id: int) -> List[Integration]:
+    async def get_guild_integrations(self, guild_id: int) -> list[Integration]:
         """Get a guild's integrations. Requires ``MANAGE_GUILD``.
 
         Discord returns at most 50 integrations.
@@ -1160,7 +1160,7 @@ class GuildPaths:
         return await self._client._request("GET", path, model=Integration, many=True)
 
     async def delete_guild_integration(
-        self, guild_id: int, integration_id: int, *, reason: Optional[str] = None
+        self, guild_id: int, integration_id: int, *, reason: str | None = None
     ) -> None:
         """Delete an integration from a guild. Requires ``MANAGE_GUILD``.
 
@@ -1202,8 +1202,8 @@ class GuildPaths:
         self,
         guild_id: int,
         enabled: bool,
-        channel_id: Optional[int],
-        reason: Optional[str] = None,
+        channel_id: int | None,
+        reason: str | None = None,
     ) -> GuildWidgetSettings:
         """Edit a guild's widget settings. Requires ``MANAGE_GUILD``.
 
@@ -1225,7 +1225,7 @@ class GuildPaths:
             The updated widget settings.
         """
         path = f"/guilds/{guild_id}/widget"
-        payload: Dict[str, Any] = {
+        payload: dict[str, Any] = {
             "enabled": enabled,
             "channel_id": channel_id,
         }
@@ -1293,10 +1293,10 @@ class GuildPaths:
     async def edit_guild_welcome_screen(
         self,
         guild_id: int,
-        enabled: Optional[bool] = None,
-        welcome_channels: Optional[List[Any]] = None,
-        description: Optional[str] = None,
-        reason: Optional[str] = None,
+        enabled: bool | None = None,
+        welcome_channels: list[Any] | None = None,
+        description: str | None = None,
+        reason: str | None = None,
     ) -> WelcomeScreen:
         """Edit a guild's welcome screen. Requires ``MANAGE_GUILD``.
 
@@ -1326,7 +1326,7 @@ class GuildPaths:
 
         # Every field is nullable on Discord's side, so sending None would
         # clear it. Leave unset fields out instead.
-        payload: Dict[str, Any] = {}
+        payload: dict[str, Any] = {}
         if enabled is not None:
             payload["enabled"] = enabled
         if welcome_channels is not None:
@@ -1346,8 +1346,8 @@ class GuildPaths:
         self,
         guild_id: int,
         channel_id: int,
-        suppress: Optional[bool] = None,
-        request_to_speak_timestamp: Optional[_Timestamp] = None,
+        suppress: bool | None = None,
+        request_to_speak_timestamp: _Timestamp | None = None,
     ) -> None:
         """Edit the current user's voice state in a stage channel.
 
@@ -1368,7 +1368,7 @@ class GuildPaths:
             Any present or future time; sent as ISO 8601, by default None
         """
         path = f"/guilds/{guild_id}/voice-states/@me"
-        payload: Dict[str, Any] = {
+        payload: dict[str, Any] = {
             "channel_id": channel_id,
         }
         if suppress is not None:
@@ -1382,7 +1382,7 @@ class GuildPaths:
         guild_id: int,
         user_id: int,
         channel_id: int,
-        suppress: Optional[bool] = None,
+        suppress: bool | None = None,
     ) -> None:
         """Edit another user's voice state in a stage channel.
 
@@ -1401,7 +1401,7 @@ class GuildPaths:
             Toggles the user's suppress state, by default None
         """
         path = f"/guilds/{guild_id}/voice-states/{user_id}"
-        payload: Dict[str, Any] = {
+        payload: dict[str, Any] = {
             "channel_id": channel_id,
         }
         if suppress is not None:
@@ -1414,7 +1414,7 @@ class GuildPaths:
 
     async def get_scheduled_events(
         self, guild_id: int, with_user_count: bool
-    ) -> List[ScheduledEvent]:
+    ) -> list[ScheduledEvent]:
         """Get a guild's scheduled events.
 
         Parameters
@@ -1436,7 +1436,7 @@ class GuildPaths:
         )
 
     async def create_guild_scheduled_event(
-        self, guild_id: int, reason: Optional[str] = None, **payload: Any
+        self, guild_id: int, reason: str | None = None, **payload: Any
     ) -> ScheduledEvent:
         """Create a scheduled event in a guild.
 
@@ -1505,7 +1505,7 @@ class GuildPaths:
         guild_id: int,
         guild_scheduled_event_id: int,
         *,
-        reason: Optional[str] = None,
+        reason: str | None = None,
         **payload: Any,
     ) -> ScheduledEvent:
         """Edit a scheduled event in a guild.
@@ -1548,7 +1548,7 @@ class GuildPaths:
         )
 
     async def delete_scheduled_event(
-        self, guild_id: int, guild_scheduled_event_id: int, reason: Optional[str] = None
+        self, guild_id: int, guild_scheduled_event_id: int, reason: str | None = None
     ) -> None:
         """Delete a scheduled event from a guild.
 
@@ -1572,9 +1572,9 @@ class GuildPaths:
         guild_scheduled_event_id: int,
         limit: int,
         with_member: bool,
-        before: Optional[int] = None,
-        after: Optional[int] = None,
-    ) -> List[ScheduledEventUser]:
+        before: int | None = None,
+        after: int | None = None,
+    ) -> list[ScheduledEventUser]:
         """Get a page of the users subscribed to a scheduled event.
 
         Users are sorted by user ID.
@@ -1607,12 +1607,12 @@ class GuildPaths:
             If the limit is not between 1 and 100.
         """
         # Discord caps a page at 100 users.
-        if 1 > limit or limit > 100:
+        if limit < 1 or limit > 100:
             raise InvalidParams("limit must be between 1 and 100")
 
         path = f"/guilds/{guild_id}/scheduled-events/{guild_scheduled_event_id}/users"
 
-        params: Dict[str, Any] = {
+        params: dict[str, Any] = {
             "limit": limit,
             "with_member": with_member,
         }
@@ -1646,7 +1646,7 @@ class GuildPaths:
         path = f"/guilds/templates/{code}"
         return await self._client._request("GET", path, model=GuildTemplate)
 
-    async def get_guild_templates(self, guild_id: int) -> List[GuildTemplate]:
+    async def get_guild_templates(self, guild_id: int) -> list[GuildTemplate]:
         """Get a guild's templates. Requires ``MANAGE_GUILD``.
 
         Parameters
@@ -1663,7 +1663,7 @@ class GuildPaths:
         return await self._client._request("GET", path, model=GuildTemplate, many=True)
 
     async def create_template(
-        self, guild_id: int, name: str, description: Optional[str] = None
+        self, guild_id: int, name: str, description: str | None = None
     ) -> GuildTemplate:
         """Create a template from a guild's current state. Requires ``MANAGE_GUILD``.
 
@@ -1685,7 +1685,7 @@ class GuildPaths:
         """
         path = f"/guilds/{guild_id}/templates"
         # Truncate rather than let Discord reject the request.
-        payload: Dict[str, Any] = {
+        payload: dict[str, Any] = {
             "name": name[:100],
         }
         if description is not None:
@@ -1715,7 +1715,7 @@ class GuildPaths:
         return await self._client._request("PUT", path, model=GuildTemplate)
 
     async def edit_template(
-        self, guild_id: int, code: str, name: str, description: Optional[str] = None
+        self, guild_id: int, code: str, name: str, description: str | None = None
     ) -> GuildTemplate:
         """Edit a template's name and description. Requires ``MANAGE_GUILD``.
 
@@ -1739,7 +1739,7 @@ class GuildPaths:
         """
         path = f"/guilds/{guild_id}/templates/{code}"
         # Truncate rather than let Discord reject the request.
-        payload: Dict[str, Any] = {
+        payload: dict[str, Any] = {
             "name": name[:100],
         }
         if description is not None:

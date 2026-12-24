@@ -28,11 +28,10 @@ import datetime
 import enum
 import types
 import typing
+from collections.abc import Callable, Mapping
 from typing import (
     Annotated,
     Any,
-    Callable,
-    Mapping,
     TypeVar,
     Union,
     dataclass_transform,
@@ -163,7 +162,7 @@ class Model:
     )
 
     @classmethod
-    def from_dict(cls: type[M], data: Mapping[str, Any]) -> M:
+    def from_dict(cls, data: Mapping[str, Any]) -> typing.Self:
         """Build the model from a Discord JSON payload.
 
         Parameters
@@ -231,7 +230,7 @@ class Model:
         return instance
 
     @classmethod
-    def from_list(cls: type[M], data: Any) -> list[M]:
+    def from_list(cls, data: Any) -> list[typing.Self]:
         """Build a list of models from a JSON array.
 
         Parameters
@@ -514,7 +513,7 @@ def _to_datetime(value: Any) -> datetime.datetime:
         return value
     parsed = datetime.datetime.fromisoformat(value)
     if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=datetime.timezone.utc)
+        parsed = parsed.replace(tzinfo=datetime.UTC)
     return parsed
 
 

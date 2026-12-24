@@ -1,4 +1,3 @@
-from .paths import Paths
 from .applicationPaths import ApplicationPaths
 from .auditPaths import AuditPaths
 from .autoModerationPaths import AutoModerationPaths
@@ -7,13 +6,13 @@ from .emojiPaths import EmojiPaths
 from .guildPaths import GuildPaths
 from .interationsPaths import InteractionsPaths
 from .invitePaths import InvitePaths
+from .paths import Paths
 from .stagePaths import StagePaths
 from .stickerPaths import StickerPaths
 from .userPaths import UserPaths
 from .webhookPaths import WebhookPaths
 
 __all__ = [
-    "Paths",
     "ApplicationPaths",
     "AuditPaths",
     "AutoModerationPaths",
@@ -22,6 +21,7 @@ __all__ = [
     "GuildPaths",
     "InteractionsPaths",
     "InvitePaths",
+    "Paths",
     "StagePaths",
     "StickerPaths",
     "UserPaths",

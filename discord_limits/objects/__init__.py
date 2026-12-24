@@ -6,60 +6,6 @@ one back into JSON with ``.to_dict()``. See :mod:`discord_limits.objects.base`.
 
 # Import order matters: models reference each other by name, so every module
 # must be loaded before the first payload is parsed.
-from .base import Model, ModelError, Snowflake, model
-from .user import Connection, User
-from .emoji import Emoji
-from .channel import (
-    Channel,
-    ChannelType,
-    ForumTag,
-    PermissionOverwrite,
-    ThreadList,
-    ThreadMember,
-    ThreadMetadata,
-)
-from .guild import Guild, Member, Role
-from .embed import (
-    Embed,
-    EmbedAuthor,
-    EmbedField,
-    EmbedFooter,
-    EmbedMedia,
-    EmbedProvider,
-)
-from .message import (
-    Attachment,
-    Message,
-    MessagePin,
-    MessagePins,
-    MessageReference,
-    MessageType,
-    Reaction,
-)
-from .interaction import (
-    Interaction,
-    InteractionData,
-    InteractionCallbackResponse,
-    InteractionDataOption,
-    InteractionType,
-    ResolvedData,
-)
-from .reactions import MessageReactionAdd, MessageReactionRemove
-from .sticker import Sticker, StickerPack
-from .guild_resources import (
-    Ban,
-    BulkBan,
-    GuildPreview,
-    GuildTemplate,
-    GuildWidget,
-    GuildWidgetSettings,
-    Integration,
-    VanityURL,
-    VoiceRegion,
-    WelcomeScreen,
-    WelcomeScreenChannel,
-)
-from .webhook import FollowedChannel, Webhook
 from .application import (
     Application,
     ApplicationCommand,
@@ -69,11 +15,27 @@ from .application import (
     AuthorizationInformation,
     GuildApplicationCommandPermissions,
 )
-from .auto_moderation import AutoModerationAction, AutoModerationRule
-from .scheduled_event import ScheduledEvent, ScheduledEventUser, StageInstance
-from .invite import Invite
 from .audit_log import AuditLog, AuditLogChange, AuditLogEntry
-from .gateway import GatewayBot, SessionStartLimit
+from .auto_moderation import AutoModerationAction, AutoModerationRule
+from .base import Model, ModelError, Snowflake, model
+from .channel import (
+    Channel,
+    ChannelType,
+    ForumTag,
+    PermissionOverwrite,
+    ThreadList,
+    ThreadMember,
+    ThreadMetadata,
+)
+from .embed import (
+    Embed,
+    EmbedAuthor,
+    EmbedField,
+    EmbedFooter,
+    EmbedMedia,
+    EmbedProvider,
+)
+from .emoji import Emoji
 from .events import (
     AutoModerationActionExecution,
     ChannelPinsUpdate,
@@ -95,13 +57,51 @@ from .events import (
     Ready,
     ThreadDelete,
     ThreadListSync,
-    ThreadMemberUpdate,
     ThreadMembersUpdate,
+    ThreadMemberUpdate,
     TypingStart,
     UnavailableGuild,
     VoiceServerUpdate,
     VoiceState,
 )
+from .gateway import GatewayBot, SessionStartLimit
+from .guild import Guild, Member, Role
+from .guild_resources import (
+    Ban,
+    BulkBan,
+    GuildPreview,
+    GuildTemplate,
+    GuildWidget,
+    GuildWidgetSettings,
+    Integration,
+    VanityURL,
+    VoiceRegion,
+    WelcomeScreen,
+    WelcomeScreenChannel,
+)
+from .interaction import (
+    Interaction,
+    InteractionCallbackResponse,
+    InteractionData,
+    InteractionDataOption,
+    InteractionType,
+    ResolvedData,
+)
+from .invite import Invite
+from .message import (
+    Attachment,
+    Message,
+    MessagePin,
+    MessagePins,
+    MessageReference,
+    MessageType,
+    Reaction,
+)
+from .reactions import MessageReactionAdd, MessageReactionRemove
+from .scheduled_event import ScheduledEvent, ScheduledEventUser, StageInstance
+from .sticker import Sticker, StickerPack
+from .user import Connection, User
+from .webhook import FollowedChannel, Webhook
 
 __all__ = [
     "Application",

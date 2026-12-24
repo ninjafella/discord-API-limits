@@ -1,4 +1,4 @@
-from typing import TYPE_CHECKING, Any, Dict, List, Optional
+from typing import TYPE_CHECKING, Any
 
 from discord_limits.errors import InvalidParams
 from discord_limits.file import File
@@ -36,7 +36,7 @@ class StickerPaths:
         path = f"/stickers/{sticker_id}"
         return await self._client._request("GET", path, model=Sticker)
 
-    async def list_nitro_sticker_packs(self) -> List[StickerPack]:
+    async def list_nitro_sticker_packs(self) -> list[StickerPack]:
         """List the sticker packs Discord provides.
 
         Returns
@@ -66,7 +66,7 @@ class StickerPaths:
         path = f"/sticker-packs/{pack_id}"
         return await self._client._request("GET", path, model=StickerPack)
 
-    async def list_guild_stickers(self, guild_id: int) -> List[Sticker]:
+    async def list_guild_stickers(self, guild_id: int) -> list[Sticker]:
         """List all stickers in a guild.
 
         Parameters
@@ -112,7 +112,7 @@ class StickerPaths:
         file: File,
         *,
         description: str = "",
-        reason: Optional[str] = None,
+        reason: str | None = None,
     ) -> Sticker:
         """Upload a new sticker to a guild.
 
@@ -158,7 +158,7 @@ class StickerPaths:
         path = f"/guilds/{guild_id}/stickers"
         # Unlike message uploads, this endpoint takes plain form fields and a
         # single "file" part rather than payload_json, hence form_fields.
-        fields: Dict[str, Any] = {"name": name, "description": description, "tags": tags}
+        fields: dict[str, Any] = {"name": name, "description": description, "tags": tags}
         return await self._client._request(
             "POST",
             path,
@@ -174,10 +174,10 @@ class StickerPaths:
         guild_id: int,
         sticker_id: int,
         *,
-        name: Optional[str] = None,
-        description: Optional[str] = None,
-        tags: Optional[str] = None,
-        reason: Optional[str] = None,
+        name: str | None = None,
+        description: str | None = None,
+        tags: str | None = None,
+        reason: str | None = None,
     ) -> Sticker:
         """Modify a sticker in a guild.
 
@@ -202,7 +202,7 @@ class StickerPaths:
             The updated sticker.
         """
         path = f"/guilds/{guild_id}/stickers/{sticker_id}"
-        payload: Dict[str, Any] = {}
+        payload: dict[str, Any] = {}
         if name is not None:
             payload["name"] = name
         if description is not None:
@@ -219,7 +219,7 @@ class StickerPaths:
         )
 
     async def delete_guild_sticker(
-        self, guild_id: int, sticker_id: int, reason: Optional[str] = None
+        self, guild_id: int, sticker_id: int, reason: str | None = None
     ) -> None:
         """Delete a sticker in a guild.
 

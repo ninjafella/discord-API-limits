@@ -24,44 +24,32 @@ RequestParams : type
     Alias of ``Dict[str, Any]``. Query-string parameters for a request.
 """
 
-from typing import (
-    Dict,
-    Optional,
-    Any,
-    Union,
-    Literal,
-    TypedDict,
-    TypeVar,
-    TYPE_CHECKING,
-)
 from datetime import datetime
-
-if TYPE_CHECKING:
-    from .rate_limits import BucketHandler
+from typing import Any, Literal, TypedDict
 
 __all__ = [
-    "TokenType",
-    "PathStr",
     "BucketHash",
+    "BucketInfo",
+    "DiscordResponse",
+    "ErrorResponse",
     "JSONDict",
+    "PathStr",
+    "RateLimitHeaders",
     "RequestData",
     "RequestHeaders",
     "RequestParams",
-    "RateLimitHeaders",
-    "DiscordResponse",
-    "ErrorResponse",
-    "BucketInfo",
+    "TokenType",
 ]
 
 # Basic type aliases
-TokenType = Literal["bot", "bearer", "user", None]
+TokenType = Literal["bot", "bearer", "user"] | None
 PathStr = str
 BucketHash = str
-JSONDict = Dict[str, Any]
+JSONDict = dict[str, Any]
 
-RequestData = Union[Dict[str, Any], None]
-RequestHeaders = Dict[str, str]
-RequestParams = Dict[str, Any]
+RequestData = dict[str, Any] | None
+RequestHeaders = dict[str, str]
+RequestParams = dict[str, Any]
 
 
 class RateLimitHeaders(TypedDict, total=False):
@@ -120,7 +108,7 @@ class ErrorResponse(DiscordResponse):
         400 Bad Request responses).
     """
 
-    errors: Dict[str, Any]
+    errors: dict[str, Any]
 
 
 class BucketInfo(TypedDict):
@@ -140,13 +128,9 @@ class BucketInfo(TypedDict):
         The bucket hash.
     """
 
-    limit: Optional[int]
-    remaining: Optional[int]
-    reset: Optional[datetime]
-    retry_after: Optional[float]
+    limit: int | None
+    remaining: int | None
+    reset: datetime | None
+    retry_after: float | None
     bucket_hash: str
 
-
-# Generic type variables (currently unused within the library).
-_T = TypeVar("_T")
-_BucketType = TypeVar("_BucketType", bound="BucketHandler")

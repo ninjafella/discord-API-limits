@@ -31,19 +31,15 @@ import asyncio
 import json as _json
 import logging
 import warnings
+from collections.abc import Mapping, Sequence
 from sys import version_info as python_version
-from urllib.parse import quote
 from typing import (
     Any,
-    Dict,
     Literal,
-    Mapping,
-    Optional,
-    Sequence,
     TypeVar,
-    Union,
     overload,
 )
+from urllib.parse import quote
 
 from aiohttp import ClientResponse, ClientSession, ContentTypeError, FormData
 from aiohttp import __version__ as aiohttp_version
@@ -63,10 +59,10 @@ from .objects.base import Model
 from .paths import Paths
 from .rate_limits import BucketHandler, ClientRateLimits
 from .types import (
-    TokenType,
+    JSONDict,
     RequestHeaders,
     RequestParams,
-    JSONDict,
+    TokenType,
 )
 
 __all__ = ["DiscordClient", "RequestMetrics"]
@@ -197,7 +193,7 @@ class RequestMetrics:
         self.retries: int = 0
         self.rate_limits_hit: int = 0
 
-    def get_stats(self) -> Dict[str, int]:
+    def get_stats(self) -> dict[str, int]:
         """Return the counters as a dict.
 
         Returns
@@ -308,7 +304,7 @@ class DiscordClient(Paths):
 
     def __init__(
         self,
-        token: Optional[str],
+        token: str | None,
         token_type: TokenType = "bot",
         api_version: int = 10,
         suppress_warnings: bool = False,
@@ -330,6 +326,7 @@ class DiscordClient(Paths):
             warnings.warn(
                 f"API version {api_version} is now deprecated by Discord, some endpoints may not work as expected.",
                 UserWarning,
+                stacklevel=2,
             )
 
         # ``worker_count`` used to size a pool of queue workers. The queue
@@ -339,9 +336,10 @@ class DiscordClient(Paths):
             warnings.warn(
                 "The 'worker_count' parameter is deprecated and no longer has any effect.",
                 DeprecationWarning,
+                stacklevel=2,
             )
 
-        self.token: Optional[str] = None
+        self.token: str | None = None
         self.token_type: TokenType = token_type
         self._setup_token(token, token_type)
 
@@ -361,9 +359,9 @@ class DiscordClient(Paths):
         # Created lazily inside a running event loop (see ``_ensure_session``).
         # aiohttp sessions must be created while a loop is running, which
         # isn't guaranteed when the client is constructed.
-        self._session: Optional[ClientSession] = None
+        self._session: ClientSession | None = None
 
-    def _setup_token(self, token: Optional[str], token_type: TokenType) -> None:
+    def _setup_token(self, token: str | None, token_type: TokenType) -> None:
         """Store ``token`` as a ready-to-send ``Authorization`` header value.
 
         Parameters
@@ -390,6 +388,7 @@ class DiscordClient(Paths):
                 warnings.warn(
                     "Use a user token at your own risk as (depending on your usage) it could be against Discord's ToS. If you are using this token for a bot, you should use the 'bot' token_type instead.",
                     UserWarning,
+                    stacklevel=2,
                 )
             # User tokens are sent without a prefix.
             self.token = token
@@ -419,7 +418,7 @@ class DiscordClient(Paths):
             self._session = ClientSession()
         return self._session
 
-    def get_queue_metrics(self) -> Dict[str, int]:
+    def get_queue_metrics(self) -> dict[str, int]:
         """Return a snapshot of the client's request counters.
 
         The name is historical: there is no longer a request queue, but the
@@ -438,11 +437,11 @@ class DiscordClient(Paths):
         self,
         method: str,
         path: str,
-        metadata: Optional[str],
-        json: Optional[JSONDict],
-        params: Optional[RequestParams],
+        metadata: str | None,
+        json: JSONDict | None,
+        params: RequestParams | None,
         request_headers: RequestHeaders,
-        files: Optional[Sequence[File]] = None,
+        files: Sequence[File] | None = None,
         form_fields: bool = False,
     ) -> Any:
         """Make a single HTTP attempt under the bucket and global limits.
@@ -488,7 +487,7 @@ class DiscordClient(Paths):
 
         # A form body can only be sent once, so build a new one each attempt.
         # The keyword arguments are the same for both request branches below.
-        body: Dict[str, Any]
+        body: dict[str, Any]
         if files:
             body = {"data": _build_form(json, files, form_fields)}
             # aiohttp writes the multipart Content-Type, with its boundary.
@@ -555,12 +554,12 @@ class DiscordClient(Paths):
         method: str,
         path: str,
         *,
-        headers: Optional[Mapping[str, Optional[str]]] = None,
-        json: Optional[Any] = None,
-        params: Optional[RequestParams] = None,
+        headers: Mapping[str, str | None] | None = None,
+        json: Any | None = None,
+        params: RequestParams | None = None,
         auth: bool = True,
-        metadata: Optional[str] = None,
-        files: Optional[Sequence[File]] = None,
+        metadata: str | None = None,
+        files: Sequence[File] | None = None,
         form_fields: bool = False,
         model: type[_M],
         many: Literal[False] = False,
@@ -572,12 +571,12 @@ class DiscordClient(Paths):
         method: str,
         path: str,
         *,
-        headers: Optional[Mapping[str, Optional[str]]] = None,
-        json: Optional[Any] = None,
-        params: Optional[RequestParams] = None,
+        headers: Mapping[str, str | None] | None = None,
+        json: Any | None = None,
+        params: RequestParams | None = None,
         auth: bool = True,
-        metadata: Optional[str] = None,
-        files: Optional[Sequence[File]] = None,
+        metadata: str | None = None,
+        files: Sequence[File] | None = None,
         form_fields: bool = False,
         model: type[_M],
         many: Literal[True],
@@ -589,16 +588,16 @@ class DiscordClient(Paths):
         method: str,
         path: str,
         *,
-        headers: Optional[Mapping[str, Optional[str]]] = None,
-        json: Optional[Any] = None,
-        params: Optional[RequestParams] = None,
+        headers: Mapping[str, str | None] | None = None,
+        json: Any | None = None,
+        params: RequestParams | None = None,
         auth: bool = True,
-        metadata: Optional[str] = None,
-        files: Optional[Sequence[File]] = None,
+        metadata: str | None = None,
+        files: Sequence[File] | None = None,
         form_fields: bool = False,
         model: type[_M],
         many: bool,
-    ) -> Union[_M, list[_M]]: ...
+    ) -> _M | list[_M]: ...
 
     @overload
     async def _request(
@@ -606,12 +605,12 @@ class DiscordClient(Paths):
         method: str,
         path: str,
         *,
-        headers: Optional[Mapping[str, Optional[str]]] = None,
-        json: Optional[Any] = None,
-        params: Optional[RequestParams] = None,
+        headers: Mapping[str, str | None] | None = None,
+        json: Any | None = None,
+        params: RequestParams | None = None,
         auth: bool = True,
-        metadata: Optional[str] = None,
-        files: Optional[Sequence[File]] = None,
+        metadata: str | None = None,
+        files: Sequence[File] | None = None,
         form_fields: bool = False,
         model: None = None,
         many: bool = False,
@@ -622,14 +621,14 @@ class DiscordClient(Paths):
         method: str,
         path: str,
         *,
-        headers: Optional[Mapping[str, Optional[str]]] = None,
-        json: Optional[Any] = None,
-        params: Optional[RequestParams] = None,
+        headers: Mapping[str, str | None] | None = None,
+        json: Any | None = None,
+        params: RequestParams | None = None,
         auth: bool = True,
-        metadata: Optional[str] = None,
-        files: Optional[Sequence[File]] = None,
+        metadata: str | None = None,
+        files: Sequence[File] | None = None,
         form_fields: bool = False,
-        model: Optional[type[Model]] = None,
+        model: type[Model] | None = None,
         many: bool = False,
     ) -> Any:
         """Send a request to the Discord API with rate limiting and retries.
@@ -771,7 +770,7 @@ class DiscordClient(Paths):
         self.metrics.requests_total += 1
         self.metrics.requests_processing += 1
         try:
-            last_error: Optional[Exception] = None
+            last_error: Exception | None = None
             for attempt in range(self.max_attempts):
                 if attempt:
                     self.metrics.retries += 1
@@ -840,7 +839,7 @@ class DiscordClient(Paths):
         bucket: BucketHandler,
         method: str,
         path: str,
-        metadata: Optional[str],
+        metadata: str | None,
     ) -> None:
         """Record a response's rate-limit headers and raise on error statuses.
 
@@ -895,7 +894,7 @@ class DiscordClient(Paths):
             raise
 
     def set_new_token(
-        self, token: Optional[str], token_type: TokenType = "bot"
+        self, token: str | None, token_type: TokenType = "bot"
     ) -> None:
         """Replace the token used for subsequent requests.
 

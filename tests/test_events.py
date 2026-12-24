@@ -205,7 +205,7 @@ def test_invite_create():
     assert invite.channel_id == int(CHANNEL_ID)
     assert invite.code == "abc123"
     assert invite.created_at == datetime.datetime(
-        2026, 12, 22, 18, tzinfo=datetime.timezone.utc
+        2026, 12, 22, 18, tzinfo=datetime.UTC
     )
     assert isinstance(invite.inviter, User)
     assert invite.max_age == 86400
@@ -382,7 +382,7 @@ def test_typing_start():
     assert isinstance(typing, TypingStart)
     assert typing.timestamp == 1766426400
     assert typing.started_at == datetime.datetime.fromtimestamp(
-        1766426400, datetime.timezone.utc
+        1766426400, datetime.UTC
     )
     assert isinstance(typing.member, Member)
 

@@ -1,8 +1,120 @@
+# Everything about building, testing and checking the package lives here.
+# (setup.py and requirements.txt were replaced by this file in 3.0.)
+
 [build-system]
-requires = ["setuptools>=61.0", "wheel"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
+
+[project]
+name = "discord_limits"
+# Read from discord_limits/__init__.py, so it's only defined once.
+dynamic = ["version"]
+description = "Make Discord API calls without having to worry about rate limits."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "ninjafella" }]
+requires-python = ">=3.11"
+dependencies = [
+    "aiohttp>=3.9,<4",
+    "aiolimiter>=1.1.0,<2",
+]
+keywords = ["discord", "discord-api", "rate-limit", "bot", "asyncio", "gateway"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Framework :: AsyncIO",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Communications :: Chat",
+    "Topic :: Internet",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Typing :: Typed",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=7.0", "pytest-asyncio>=0.24"]
+docs = ["sphinx>=8,<10", "sphinx-rtd-theme>=3,<4"]
+# Everything needed to work on the library: tests, docs, linting and type checking.
+dev = [
+    "discord_limits[test,docs]",
+    "ruff>=0.15",
+    "mypy>=1.10",
+    "build>=1.2",
+    "twine>=6",
+]
+
+[project.urls]
+Homepage = "https://github.com/ninjafella/discord-API-limits"
+Documentation = "https://discord-api-limits.readthedocs.io/"
+Source = "https://github.com/ninjafella/discord-API-limits"
+Issues = "https://github.com/ninjafella/discord-API-limits/issues"
+
+[tool.setuptools.dynamic]
+version = { attr = "discord_limits.__version__" }
+
+[tool.setuptools.packages.find]
+# Every subpackage (paths, objects, gateway, ...) is picked up automatically.
+include = ["discord_limits*"]
+
+[tool.setuptools.package-data]
+# py.typed tells type checkers and IDEs to use the library's type hints.
+discord_limits = ["py.typed"]
+
+# --- Tests ---------------------------------------------------------------
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 pythonpath = ["."]
+
+# --- Linting and formatting ----------------------------------------------
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+# Old code kept for reference only; not part of the package.
+extend-exclude = ["deprecated"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W",  # pycodestyle
+    "F",       # pyflakes: unused imports, undefined names, ...
+    "I",       # import sorting
+    "UP",      # modern syntax for the supported Python versions
+    "B",       # likely bugs
+    "SIM",     # simplifications
+    "PIE",     # unnecessary code
+    "RUF",     # ruff's own checks
+    "N",       # naming
+    "PYI",     # type hint checks
+]
+ignore = [
+    "E501",    # line length is handled by the formatter; long URLs and strings are fine
+    "N818",    # exception names (InvalidParams, NoResponse, ...) are public API
+]
+
+[tool.ruff.lint.per-file-ignores]
+# The path modules keep their 2.x names (channelPaths.py, ...).
+"discord_limits/paths/*" = ["N999"]
+
+[tool.ruff.format]
+# Docstring examples are left as written.
+docstring-code-format = false
+
+# --- Type checking -------------------------------------------------------
+
+[tool.mypy]
+python_version = "3.11"
+files = ["discord_limits"]
+warn_unused_ignores = true
+warn_redundant_casts = true
+warn_unused_configs = true
+no_implicit_optional = true
+check_untyped_defs = true

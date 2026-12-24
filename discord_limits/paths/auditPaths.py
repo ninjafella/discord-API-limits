@@ -1,4 +1,4 @@
-from typing import TYPE_CHECKING, Any, Dict, Optional
+from typing import TYPE_CHECKING, Any
 
 from discord_limits.errors import InvalidParams
 from discord_limits.objects import AuditLog
@@ -23,10 +23,10 @@ class AuditPaths:
         self,
         guild_id: int,
         limit: int = 50,
-        before: Optional[int] = None,
-        after: Optional[int] = None,
-        user_id: Optional[int] = None,
-        action_type: Optional[int] = None,
+        before: int | None = None,
+        after: int | None = None,
+        user_id: int | None = None,
+        action_type: int | None = None,
     ) -> AuditLog:
         """Get the audit log for a guild. Needs the ``VIEW_AUDIT_LOG`` permission.
 
@@ -59,12 +59,12 @@ class AuditPaths:
             The limit is not between 1 and 100.
         """
         # Discord rejects anything outside 1-100; fail early with a clear error.
-        if 1 > limit or limit > 100:
+        if limit < 1 or limit > 100:
             raise InvalidParams("limit must be between 1 and 100")
 
         path = f"/guilds/{guild_id}/audit-logs"
 
-        params: Dict[str, Any] = {"limit": limit}
+        params: dict[str, Any] = {"limit": limit}
         if before is not None:
             params["before"] = before
         if after is not None:

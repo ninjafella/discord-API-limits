@@ -158,13 +158,13 @@ def test_administrator_grants_everything():
 
 
 def test_timed_out_member_keeps_only_viewing():
-    later = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=1)
+    later = datetime.datetime.now(datetime.UTC) + datetime.timedelta(hours=1)
     perms = base_permissions(_guild(), _member(roles=[MODS], timed_out_until=later))
     assert perms == P.VIEW_CHANNEL  # READ_MESSAGE_HISTORY wasn't granted
 
 
 def test_expired_timeout_is_ignored():
-    earlier = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=1)
+    earlier = datetime.datetime.now(datetime.UTC) - datetime.timedelta(hours=1)
     perms = base_permissions(_guild(), _member(timed_out_until=earlier))
     assert P.SEND_MESSAGES in perms
 

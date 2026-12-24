@@ -1,4 +1,4 @@
-from typing import TYPE_CHECKING, Any, Dict, List, Optional
+from typing import TYPE_CHECKING, Any
 
 from discord_limits.objects import ApplicationCommand, GuildApplicationCommandPermissions
 
@@ -21,7 +21,7 @@ class ApplicationPaths:
 
     async def get_global_application_commands(
         self, application_id: int, with_localisations: bool = False
-    ) -> List[ApplicationCommand]:
+    ) -> list[ApplicationCommand]:
         """Fetch all of the global commands for an application.
 
         Parameters
@@ -37,7 +37,7 @@ class ApplicationPaths:
             The application's global commands.
         """
         path = f"/applications/{application_id}/commands"
-        params: Dict[str, Any] = {}
+        params: dict[str, Any] = {}
         if with_localisations:
             params["with_localizations"] = with_localisations
         return await self._client._request(
@@ -45,7 +45,7 @@ class ApplicationPaths:
         )
 
     async def create_global_application_command(
-        self, application_id: int, payload: Dict[str, Any]
+        self, application_id: int, payload: dict[str, Any]
     ) -> ApplicationCommand:
         """Create a global command.
 
@@ -93,7 +93,7 @@ class ApplicationPaths:
         return await self._client._request("GET", path, model=ApplicationCommand)
 
     async def edit_global_application_command(
-        self, application_id: int, command_id: int, payload: Dict[str, Any]
+        self, application_id: int, command_id: int, payload: dict[str, Any]
     ) -> ApplicationCommand:
         """Edit a global command.
 
@@ -136,8 +136,8 @@ class ApplicationPaths:
         await self._client._request("DELETE", path)
 
     async def bulk_overwrite_global_application_commands(
-        self, application_id: int, payload: List[Dict[str, Any]]
-    ) -> List[ApplicationCommand]:
+        self, application_id: int, payload: list[dict[str, Any]]
+    ) -> list[ApplicationCommand]:
         """Replace all of an application's global commands at once.
 
         Parameters
@@ -163,7 +163,7 @@ class ApplicationPaths:
 
     async def get_guild_application_commands(
         self, application_id: int, guild_id: int, with_localisations: bool = False
-    ) -> List[ApplicationCommand]:
+    ) -> list[ApplicationCommand]:
         """Fetch all of the guild commands for an application.
 
         Parameters
@@ -181,7 +181,7 @@ class ApplicationPaths:
             The application's commands in that guild.
         """
         path = f"/applications/{application_id}/guilds/{guild_id}/commands"
-        params: Dict[str, Any] = {}
+        params: dict[str, Any] = {}
         if with_localisations:
             params["with_localizations"] = with_localisations
         return await self._client._request(
@@ -189,7 +189,7 @@ class ApplicationPaths:
         )
 
     async def create_guild_application_command(
-        self, application_id: int, guild_id: int, payload: Dict[str, Any]
+        self, application_id: int, guild_id: int, payload: dict[str, Any]
     ) -> ApplicationCommand:
         """Create a guild command.
 
@@ -241,7 +241,7 @@ class ApplicationPaths:
         return await self._client._request("GET", path, model=ApplicationCommand)
 
     async def edit_guild_application_command(
-        self, application_id: int, guild_id: int, command_id: int, payload: Dict[str, Any]
+        self, application_id: int, guild_id: int, command_id: int, payload: dict[str, Any]
     ) -> ApplicationCommand:
         """Edit a guild command.
 
@@ -288,8 +288,8 @@ class ApplicationPaths:
         await self._client._request("DELETE", path)
 
     async def bulk_overwrite_guild_application_commands(
-        self, application_id: int, guild_id: int, payload: List[Dict[str, Any]]
-    ) -> List[ApplicationCommand]:
+        self, application_id: int, guild_id: int, payload: list[dict[str, Any]]
+    ) -> list[ApplicationCommand]:
         """Replace all of an application's commands in a guild at once.
 
         Parameters
@@ -314,7 +314,7 @@ class ApplicationPaths:
 
     async def get_guild_application_command_permissions(
         self, application_id: int, guild_id: int
-    ) -> List[GuildApplicationCommandPermissions]:
+    ) -> list[GuildApplicationCommandPermissions]:
         """Fetch all of the guild application command permissions for an application.
 
         Parameters
@@ -363,9 +363,9 @@ class ApplicationPaths:
         application_id: int,
         guild_id: int,
         command_id: int,
-        payload: Dict[str, Any],
+        payload: dict[str, Any],
         *,
-        bearer_token: Optional[str] = None,
+        bearer_token: str | None = None,
     ) -> GuildApplicationCommandPermissions:
         """Overwrite a command's permissions in a guild.
 

@@ -24,27 +24,28 @@ Catch a missing-permissions error and inspect Discord's error code::
         print(e.status, e.code, e.message)  # 403 50013 "Forbidden: Missing Permissions"
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Type, Dict, Optional, Any, Mapping
+from typing import Any, ClassVar
 
 __all__ = [
-    "InvalidParams",
-    "NoResponse",
-    "MaxAttemptsReached",
+    "BadRequest",
     "ClientClosed",
     "ErrorContext",
+    "Forbidden",
+    "GatewayClosed",
+    "GatewayUnavailable",
+    "InternalServerError",
+    "InvalidParams",
+    "MaxAttemptsReached",
+    "NoResponse",
+    "NotFound",
+    "OldMessageID",
     "ResponseError",
     "ServerError",
-    "InternalServerError",
-    "GatewayUnavailable",
-    "UnknownError",
-    "BadRequest",
-    "Unauthorized",
-    "Forbidden",
-    "NotFound",
     "TooManyRequests",
-    "OldMessageID",
-    "GatewayClosed",
+    "Unauthorized",
+    "UnknownError",
 ]
 
 
@@ -56,13 +57,11 @@ class InvalidParams(Exception):
     combination of options to a path method.
     """
 
-    pass
 
 
 class NoResponse(Exception):
     """Raised when a request completes without producing a response object."""
 
-    pass
 
 
 class MaxAttemptsReached(Exception):
@@ -74,7 +73,6 @@ class MaxAttemptsReached(Exception):
     last error is available as ``__cause__``.
     """
 
-    pass
 
 
 class ClientClosed(Exception):
@@ -84,7 +82,6 @@ class ClientClosed(Exception):
     :class:`~discord_limits.DiscordClient` instead.
     """
 
-    pass
 
 
 @dataclass
@@ -107,8 +104,8 @@ class ErrorContext:
 
     status: int
     message: str
-    headers: Optional[Mapping[str, Any]] = None
-    raw_response: Optional[Dict[str, Any]] = None
+    headers: Mapping[str, Any] | None = None
+    raw_response: dict[str, Any] | None = None
 
     def __post_init__(self):
         """Replace ``None`` headers and body with empty dicts."""
@@ -152,7 +149,7 @@ class ResponseError(Exception):
         # Surface Discord's JSON error code/message when present. Discord's
         # message is far more useful than the bare reason phrase, so it is
         # appended to ``message`` (and therefore to ``str(exc)``).
-        self.code: Optional[int] = None
+        self.code: int | None = None
         if isinstance(self.raw_response, dict):
             self.code = self.raw_response.get("code")
             api_message = self.raw_response.get("message")
@@ -171,25 +168,21 @@ class ServerError(ResponseError):
     plain ``ServerError``.
     """
 
-    pass
 
 
 class InternalServerError(ServerError):
     """Raised for a 500 Internal Server Error response."""
 
-    pass
 
 
 class GatewayUnavailable(ServerError):
     """Raised for 502 Bad Gateway, 503 Service Unavailable or 504 Gateway Timeout."""
 
-    pass
 
 
 class UnknownError(ResponseError):
     """Raised for a 4xx status that has no more specific exception class."""
 
-    pass
 
 
 class BadRequest(ResponseError):
@@ -200,25 +193,21 @@ class BadRequest(ResponseError):
     :attr:`raw_response`.
     """
 
-    pass
 
 
 class Unauthorized(ResponseError):
     """Raised for a 401 Unauthorized response (missing or invalid token)."""
 
-    pass
 
 
 class Forbidden(ResponseError):
     """Raised for a 403 Forbidden response (the token lacks permission)."""
 
-    pass
 
 
 class NotFound(ResponseError):
     """Raised for a 404 Not Found response (the resource doesn't exist)."""
 
-    pass
 
 
 class TooManyRequests(ResponseError):
@@ -367,7 +356,7 @@ class _ErrorHandler:
 
     # Status code -> exception class. Statuses not listed fall back to
     # ``ServerError`` (5xx) or ``UnknownError`` (4xx) in ``raise_for_status``.
-    _error_map: Dict[int, Type[ResponseError]] = {
+    _error_map: ClassVar[dict[int, type[ResponseError]]] = {
         400: BadRequest,
         401: Unauthorized,
         403: Forbidden,
@@ -380,7 +369,7 @@ class _ErrorHandler:
     }
 
     # Status code -> reason phrase used as the base of the exception message.
-    _error_messages: Dict[int, str] = {
+    _error_messages: ClassVar[dict[int, str]] = {
         400: "Bad Request",
         401: "Unauthorized",
         403: "Forbidden",
@@ -397,7 +386,7 @@ class _ErrorHandler:
         cls,
         status: int,
         headers: Mapping[str, Any],
-        response: Optional[Dict] = None,
+        response: dict | None = None,
     ):
         """Raise the matching :class:`ResponseError` subclass for a 4xx/5xx status.
 

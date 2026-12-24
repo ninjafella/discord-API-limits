@@ -1,7 +1,6 @@
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Union
+from typing import TYPE_CHECKING, Any
 
 from discord_limits.file import File, image_data
-
 from discord_limits.objects import Emoji
 
 if TYPE_CHECKING:
@@ -23,7 +22,7 @@ class EmojiPaths:
     def __init__(self, client: "DiscordClient"):
         self._client = client
 
-    async def get_guild_emojis(self, guild_id: int) -> List[Emoji]:
+    async def get_guild_emojis(self, guild_id: int) -> list[Emoji]:
         """Get all emojis in a guild.
 
         Parameters
@@ -61,10 +60,10 @@ class EmojiPaths:
         self,
         guild_id: int,
         name: str,
-        image: Union[str, bytes, File],
+        image: str | bytes | File,
         *,
-        roles: Optional[List[int]] = None,
-        reason: Optional[str] = None,
+        roles: list[int] | None = None,
+        reason: str | None = None,
     ) -> Emoji:
         """Add a custom emoji to a guild.
 
@@ -97,7 +96,7 @@ class EmojiPaths:
         # not as a multipart upload.
         if not isinstance(image, str):
             image = image_data(image)
-        payload: Dict[str, Any] = {"name": name, "image": image}
+        payload: dict[str, Any] = {"name": name, "image": image}
         if roles is not None:
             payload["roles"] = roles
         return await self._client._request(
@@ -113,9 +112,9 @@ class EmojiPaths:
         self,
         guild_id: int,
         emoji_id: int,
-        name: Optional[str] = None,
-        roles: Optional[List[int]] = None,
-        reason: Optional[str] = None,
+        name: str | None = None,
+        roles: list[int] | None = None,
+        reason: str | None = None,
     ) -> Emoji:
         """Edit a custom emoji.
 
@@ -138,7 +137,7 @@ class EmojiPaths:
             The updated emoji.
         """
         path = f"/guilds/{guild_id}/emojis/{emoji_id}"
-        payload: Dict[str, Any] = {}
+        payload: dict[str, Any] = {}
         if name is not None:
             payload["name"] = name
         if roles is not None:
@@ -152,7 +151,7 @@ class EmojiPaths:
         )
 
     async def delete_custom_emoji(
-        self, guild_id: int, emoji_id: int, reason: Optional[str] = None
+        self, guild_id: int, emoji_id: int, reason: str | None = None
     ) -> None:
         """Delete a custom emoji.
 

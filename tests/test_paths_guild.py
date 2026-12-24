@@ -86,7 +86,7 @@ async def test_get_active_threads_returns_thread_list(capture_client):
 async def test_modify_guild_member_returns_member_and_sends_datetime(capture_client):
     client, calls = capture_client
     calls.reply = {"user": USER, "nick": "n"}
-    until = datetime.datetime(2026, 1, 1, tzinfo=datetime.timezone.utc)
+    until = datetime.datetime(2026, 1, 1, tzinfo=datetime.UTC)
     member = await client.guild.modify_guild_member(5, 1, timeout=until, flags=2)
     body = calls[-1]["json"]
     assert body["communication_disabled_until"] == until.isoformat()
@@ -276,7 +276,7 @@ async def test_none_returning_methods(capture_client, call, method, path):
 
 async def test_edit_voice_state_formats_datetime(capture_client):
     client, calls = capture_client
-    when = datetime.datetime(2026, 1, 1, tzinfo=datetime.timezone.utc)
+    when = datetime.datetime(2026, 1, 1, tzinfo=datetime.UTC)
     await client.guild.edit_voice_state(1, 2, request_to_speak_timestamp=when)
     assert calls[-1]["json"]["request_to_speak_timestamp"] == when.isoformat()
 

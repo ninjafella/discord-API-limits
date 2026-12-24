@@ -15,9 +15,9 @@ from .user import User
 
 __all__ = [
     "Interaction",
+    "InteractionCallbackResponse",
     "InteractionData",
     "InteractionDataOption",
-    "InteractionCallbackResponse",
     "InteractionType",
     "ResolvedData",
 ]

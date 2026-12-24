@@ -1,11 +1,12 @@
 import datetime
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Sequence, Union
+from collections.abc import Sequence
+from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 
 from discord_limits import helpers
 from discord_limits.errors import InvalidParams
-from discord_limits.flags import Permissions
 from discord_limits.file import File, _attachments_for
+from discord_limits.flags import Permissions
 
 from ..objects import (
     Attachment,
@@ -25,7 +26,7 @@ if TYPE_CHECKING:
 
 # A point in time Discord expects as an ISO 8601 string. Either pass a
 # ``datetime.datetime`` (converted for you) or an already formatted string.
-Timestamp = Union[datetime.datetime, str]
+Timestamp = datetime.datetime | str
 
 
 def _iso8601(value: Timestamp) -> str:
@@ -83,7 +84,7 @@ class ChannelPaths:
         return await self._client._request("GET", path, model=Channel)
 
     async def edit_channel(
-        self, channel_id: int, *, reason: Optional[str] = None, **options: Any
+        self, channel_id: int, *, reason: str | None = None, **options: Any
     ) -> Channel:
         """Update a channel's settings.
 
@@ -120,7 +121,7 @@ class ChannelPaths:
         )
 
     async def delete_channel(
-        self, channel_id: int, reason: Optional[str] = None
+        self, channel_id: int, reason: str | None = None
     ) -> Channel:
         """Delete a channel, or close a private message.
 
@@ -145,10 +146,10 @@ class ChannelPaths:
         self,
         channel_id: int,
         limit: int = 50,
-        before: Optional[int] = None,
-        after: Optional[int] = None,
-        around: Optional[int] = None,
-    ) -> List[Message]:
+        before: int | None = None,
+        after: int | None = None,
+        around: int | None = None,
+    ) -> list[Message]:
         """Get messages from a channel, newest first.
 
         Only one of ``before``, ``after`` and ``around`` may be given.
@@ -177,14 +178,14 @@ class ChannelPaths:
             The limit is not between 1 and 100, or more than one of
             ``before``, ``after`` and ``around`` was given.
         """
-        if 1 > limit or limit > 100:
+        if limit < 1 or limit > 100:
             raise InvalidParams("limit must be between 1 and 100")
         # Discord documents the three anchors as mutually exclusive.
         if sum(x is not None for x in (before, after, around)) > 1:
             raise InvalidParams("only one of before, after and around may be given")
         path = f"/channels/{channel_id}/messages"
 
-        params: Dict[str, Any] = {
+        params: dict[str, Any] = {
             "limit": limit,
         }
 
@@ -220,19 +221,19 @@ class ChannelPaths:
     async def create_message(
         self,
         channel_id: int,
-        content: Optional[str] = None,
-        tts: Optional[bool] = None,
-        embeds: Optional[List[Union[Embed, Dict[str, Any]]]] = None,
-        allowed_mentions: Optional[dict] = None,
-        message_reference: Optional[dict] = None,
-        components: Optional[List[dict]] = None,
-        sticker_ids: Optional[List[int]] = None,
-        flags: Optional[int] = None,
-        nonce: Optional[Any] = None,
-        enforce_nonce: Optional[bool] = None,
-        attachments: Optional[List[dict]] = None,
-        poll: Optional[dict] = None,
-        files: Optional[Sequence[File]] = None,
+        content: str | None = None,
+        tts: bool | None = None,
+        embeds: list[Embed | dict[str, Any]] | None = None,
+        allowed_mentions: dict | None = None,
+        message_reference: dict | None = None,
+        components: list[dict] | None = None,
+        sticker_ids: list[int] | None = None,
+        flags: int | None = None,
+        nonce: Any | None = None,
+        enforce_nonce: bool | None = None,
+        attachments: list[dict] | None = None,
+        poll: dict | None = None,
+        files: Sequence[File] | None = None,
     ) -> Message:
         """Post a message to a guild text or DM channel.
 
@@ -305,7 +306,7 @@ class ChannelPaths:
             )
         path = f"/channels/{channel_id}/messages"
 
-        payload: Dict[str, Any] = {}
+        payload: dict[str, Any] = {}
 
         if content is not None:
             payload["content"] = content
@@ -415,9 +416,9 @@ class ChannelPaths:
         message_id: int,
         emoji: str,
         limit: int = 25,
-        after: Optional[int] = None,
-        type: Optional[int] = None,
-    ) -> List[User]:
+        after: int | None = None,
+        type: int | None = None,
+    ) -> list[User]:
         """Get a list of users that reacted with this emoji.
 
         Parameters
@@ -446,12 +447,12 @@ class ChannelPaths:
         InvalidParams
             The limit is not between 1 and 100, or type is not 0 or 1.
         """
-        if 1 > limit or limit > 100:
+        if limit < 1 or limit > 100:
             raise InvalidParams("limit must be between 1 and 100")
         if type is not None and type not in (0, 1):
             raise InvalidParams("type must be 0 (normal) or 1 (burst)")
         path = f"/channels/{channel_id}/messages/{message_id}/reactions/{quote(str(emoji))}"
-        params: Dict[str, Any] = {
+        params: dict[str, Any] = {
             "limit": limit,
         }
         if after is not None:
@@ -497,13 +498,13 @@ class ChannelPaths:
         self,
         channel_id: int,
         message_id: int,
-        content: Optional[str] = None,
-        embeds: Optional[List[Union[Embed, Dict[str, Any]]]] = None,
-        allowed_mentions: Optional[dict] = None,
-        components: Optional[List[Any]] = None,
-        flags: Optional[int] = None,
-        attachments: Optional[Sequence[Union[Attachment, Dict[str, Any]]]] = None,
-        files: Optional[Sequence[File]] = None,
+        content: str | None = None,
+        embeds: list[Embed | dict[str, Any]] | None = None,
+        allowed_mentions: dict | None = None,
+        components: list[Any] | None = None,
+        flags: int | None = None,
+        attachments: Sequence[Attachment | dict[str, Any]] | None = None,
+        files: Sequence[File] | None = None,
     ) -> Message:
         """Edit a previously sent message.
 
@@ -548,7 +549,7 @@ class ChannelPaths:
             The edited message.
         """
         path = f"/channels/{channel_id}/messages/{message_id}"
-        payload: Dict[str, Any] = {}
+        payload: dict[str, Any] = {}
 
         if content is not None:
             payload["content"] = content
@@ -573,7 +574,7 @@ class ChannelPaths:
         )
 
     async def delete_message(
-        self, channel_id: int, message_id: int, reason: Optional[str] = None
+        self, channel_id: int, message_id: int, reason: str | None = None
     ) -> None:
         """Delete a message.
 
@@ -591,7 +592,7 @@ class ChannelPaths:
         # Special case certain sub-rate limits
         # https://github.com/discord/discord-api-docs/issues/1092
         # https://github.com/discord/discord-api-docs/issues/1295
-        difference = datetime.datetime.now(datetime.timezone.utc) - helpers.snowflake_time(
+        difference = datetime.datetime.now(datetime.UTC) - helpers.snowflake_time(
             int(message_id)
         )
         metadata = None
@@ -608,7 +609,7 @@ class ChannelPaths:
         )
 
     async def bulk_delete_messages(
-        self, channel_id: int, message_ids: List[int], reason: Optional[str] = None
+        self, channel_id: int, message_ids: list[int], reason: str | None = None
     ) -> None:
         """Delete 2 to 100 messages in one request.
 
@@ -646,10 +647,10 @@ class ChannelPaths:
         self,
         channel_id: int,
         overwrite_id: int,
-        allow: Union[Permissions, int, str],
-        deny: Union[Permissions, int, str],
+        allow: Permissions | int | str,
+        deny: Permissions | int | str,
         type: int,
-        reason: Optional[str] = None,
+        reason: str | None = None,
     ) -> None:
         """Edit the channel permission overwrites for a user or role in a channel.
 
@@ -676,7 +677,7 @@ class ChannelPaths:
             "PUT", path, json=payload, headers={"X-Audit-Log-Reason": reason}
         )
 
-    async def get_channel_invites(self, channel_id: int) -> List[Invite]:
+    async def get_channel_invites(self, channel_id: int) -> list[Invite]:
         """Get a list of invites for a channel.
 
         Needs the MANAGE_CHANNELS permission.
@@ -698,15 +699,15 @@ class ChannelPaths:
         self,
         channel_id: int,
         *,
-        reason: Optional[str] = None,
+        reason: str | None = None,
         max_age: int = 0,
         max_uses: int = 0,
         temporary: bool = False,
         unique: bool = True,
-        target_type: Optional[int] = None,
-        target_user_id: Optional[int] = None,
-        target_application_id: Optional[int] = None,
-        role_ids: Optional[List[int]] = None,
+        target_type: int | None = None,
+        target_user_id: int | None = None,
+        target_application_id: int | None = None,
+        role_ids: list[int] | None = None,
     ) -> Invite:
         """Create a new invite for a channel.
 
@@ -755,7 +756,7 @@ class ChannelPaths:
         if not 0 <= max_uses <= 100:
             raise InvalidParams("max_uses must be between 0 and 100")
         path = f"/channels/{channel_id}/invites"
-        payload: Dict[str, Any] = {
+        payload: dict[str, Any] = {
             "max_age": max_age,
             "max_uses": max_uses,
             "temporary": temporary,
@@ -783,7 +784,7 @@ class ChannelPaths:
         )
 
     async def delete_channel_permissions(
-        self, channel_id: int, overwrite_id: int, reason: Optional[str] = None
+        self, channel_id: int, overwrite_id: int, reason: str | None = None
     ) -> None:
         """Delete a channel permission overwrite for a user or role in a channel.
 
@@ -802,7 +803,7 @@ class ChannelPaths:
         )
 
     async def follow_news_channel(
-        self, channel_id: int, webhook_channel_id: int, reason: Optional[str] = None
+        self, channel_id: int, webhook_channel_id: int, reason: str | None = None
     ) -> FollowedChannel:
         """Follow an announcement channel to send its messages to a target channel.
 
@@ -851,8 +852,8 @@ class ChannelPaths:
     async def get_pinned_messages(
         self,
         channel_id: int,
-        before: Optional[Timestamp] = None,
-        limit: Optional[int] = None,
+        before: Timestamp | None = None,
+        limit: int | None = None,
     ) -> MessagePins:
         """Get a page of the pinned messages in a channel, newest pin first.
 
@@ -884,7 +885,7 @@ class ChannelPaths:
         if limit is not None and not 1 <= limit <= 50:
             raise InvalidParams("limit must be between 1 and 50")
         path = f"/channels/{channel_id}/messages/pins"
-        params: Dict[str, Any] = {}
+        params: dict[str, Any] = {}
         if before is not None:
             params["before"] = _iso8601(before)
         if limit is not None:
@@ -894,7 +895,7 @@ class ChannelPaths:
         )
 
     async def pin_message(
-        self, channel_id: int, message_id: int, reason: Optional[str] = None
+        self, channel_id: int, message_id: int, reason: str | None = None
     ) -> None:
         """Pin a message in a channel.
 
@@ -916,7 +917,7 @@ class ChannelPaths:
         )
 
     async def unpin_message(
-        self, channel_id: int, message_id: int, reason: Optional[str] = None
+        self, channel_id: int, message_id: int, reason: str | None = None
     ) -> None:
         """Unpin a message in a channel.
 
@@ -942,7 +943,7 @@ class ChannelPaths:
         channel_id: int,
         user_id: int,
         access_token: str,
-        nickname: Optional[str] = None,
+        nickname: str | None = None,
     ) -> None:
         """Add a recipient to a Group DM using their access token.
 
@@ -958,7 +959,7 @@ class ChannelPaths:
             Nickname of the user being added, by default None
         """
         path = f"/channels/{channel_id}/recipients/{user_id}"
-        payload: Dict[str, Any] = {"access_token": access_token}
+        payload: dict[str, Any] = {"access_token": access_token}
         if nickname is not None:
             payload["nick"] = nickname
         await self._client._request("PUT", path, json=payload)
@@ -982,9 +983,9 @@ class ChannelPaths:
         message_id: int,
         *,
         name: str,
-        auto_archive_duration: Optional[int] = None,
-        rate_limit_per_user: Optional[int] = None,
-        reason: Optional[str] = None,
+        auto_archive_duration: int | None = None,
+        rate_limit_per_user: int | None = None,
+        reason: str | None = None,
     ) -> Channel:
         """Create a new thread from an existing message.
 
@@ -1015,7 +1016,7 @@ class ChannelPaths:
             The new thread.
         """
         path = f"/channels/{channel_id}/messages/{message_id}/threads"
-        payload: Dict[str, Any] = {"name": name}
+        payload: dict[str, Any] = {"name": name}
         if auto_archive_duration is not None:
             payload["auto_archive_duration"] = auto_archive_duration
         if rate_limit_per_user is not None:
@@ -1036,8 +1037,8 @@ class ChannelPaths:
         auto_archive_duration: int,
         type: int,
         invitable: bool = True,
-        rate_limit_per_user: Optional[int] = None,
-        reason: Optional[str] = None,
+        rate_limit_per_user: int | None = None,
+        reason: str | None = None,
     ) -> Channel:
         """Create a new thread that isn't attached to a message.
 
@@ -1068,7 +1069,7 @@ class ChannelPaths:
             The new thread.
         """
         path = f"/channels/{channel_id}/threads"
-        payload: Dict[str, Any] = {
+        payload: dict[str, Any] = {
             "name": name,
             "auto_archive_duration": auto_archive_duration,
             "type": type,
@@ -1091,10 +1092,10 @@ class ChannelPaths:
         name: str,
         auto_archive_duration: int,
         message: dict,
-        rate_limit_per_user: Optional[int] = None,
-        reason: Optional[str] = None,
-        applied_tags: Optional[List[int]] = None,
-        files: Optional[Sequence[File]] = None,
+        rate_limit_per_user: int | None = None,
+        reason: str | None = None,
+        applied_tags: list[int] | None = None,
+        files: Sequence[File] | None = None,
     ) -> Channel:
         """Create a new thread (a post) in a forum or media channel.
 
@@ -1147,10 +1148,10 @@ class ChannelPaths:
                 "auto_archive_duration must equal to 60, 1440, 4320 or 10080"
             )
         if rate_limit_per_user is not None and (
-            0 > rate_limit_per_user or rate_limit_per_user > 21600
+            rate_limit_per_user < 0 or rate_limit_per_user > 21600
         ):
             raise InvalidParams("rate_limit_per_user must be between 0 and 21600")
-        payload: Dict[str, Any] = {
+        payload: dict[str, Any] = {
             "name": name[:100],
             "auto_archive_duration": auto_archive_duration,
         }
@@ -1226,7 +1227,7 @@ class ChannelPaths:
         await self._client._request("DELETE", path)
 
     async def get_thread_member(
-        self, channel_id: int, user_id: int, with_member: Optional[bool] = None
+        self, channel_id: int, user_id: int, with_member: bool | None = None
     ) -> ThreadMember:
         """Get a thread member.
 
@@ -1248,7 +1249,7 @@ class ChannelPaths:
             The thread member.
         """
         path = f"/channels/{channel_id}/thread-members/{user_id}"
-        params: Dict[str, Any] = {}
+        params: dict[str, Any] = {}
         if with_member is not None:
             params["with_member"] = with_member
         return await self._client._request(
@@ -1258,10 +1259,10 @@ class ChannelPaths:
     async def get_thread_members(
         self,
         channel_id: int,
-        with_member: Optional[bool] = None,
-        after: Optional[int] = None,
-        limit: Optional[int] = None,
-    ) -> List[ThreadMember]:
+        with_member: bool | None = None,
+        after: int | None = None,
+        limit: int | None = None,
+    ) -> list[ThreadMember]:
         """Get the members of a thread.
 
         Needs the GUILD_MEMBERS privileged intent. Results are only paged
@@ -1293,7 +1294,7 @@ class ChannelPaths:
         if limit is not None and not 1 <= limit <= 100:
             raise InvalidParams("limit must be between 1 and 100")
         path = f"/channels/{channel_id}/thread-members"
-        params: Dict[str, Any] = {}
+        params: dict[str, Any] = {}
         if with_member is not None:
             params["with_member"] = with_member
         if after is not None:
@@ -1307,7 +1308,7 @@ class ChannelPaths:
     async def get_public_archived_threads(
         self,
         channel_id: int,
-        before: Optional[Timestamp] = None,
+        before: Timestamp | None = None,
         limit: int = 50,
     ) -> ThreadList:
         """Get the archived public threads in a channel, newest archive first.
@@ -1332,7 +1333,7 @@ class ChannelPaths:
         """
         path = f"/channels/{channel_id}/threads/archived/public"
 
-        params: Dict[str, Any] = {}
+        params: dict[str, Any] = {}
         if before:
             params["before"] = _iso8601(before)
         params["limit"] = limit
@@ -1341,7 +1342,7 @@ class ChannelPaths:
         )
 
     async def get_private_archived_threads(
-        self, channel_id: int, before: Optional[Timestamp] = None, limit: int = 50
+        self, channel_id: int, before: Timestamp | None = None, limit: int = 50
     ) -> ThreadList:
         """Get the archived private threads in a channel, newest archive first.
 
@@ -1365,7 +1366,7 @@ class ChannelPaths:
         """
         path = f"/channels/{channel_id}/threads/archived/private"
 
-        params: Dict[str, Any] = {}
+        params: dict[str, Any] = {}
         if before:
             params["before"] = _iso8601(before)
         params["limit"] = limit
@@ -1374,7 +1375,7 @@ class ChannelPaths:
         )
 
     async def get_joined_private_archived_threads(
-        self, channel_id: int, before: Optional[int] = None, limit: int = 50
+        self, channel_id: int, before: int | None = None, limit: int = 50
     ) -> ThreadList:
         """Get the archived private threads in a channel that the current user has joined.
 
@@ -1397,7 +1398,7 @@ class ChannelPaths:
             whether there are more.
         """
         path = f"/channels/{channel_id}/users/@me/threads/archived/private"
-        params: Dict[str, Any] = {}
+        params: dict[str, Any] = {}
         if before:
             params["before"] = before
         params["limit"] = limit

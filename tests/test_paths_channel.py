@@ -170,7 +170,7 @@ async def test_get_pinned_messages_uses_new_path(capture_client):
         "items": [{"pinned_at": "2026-01-01T00:00:00+00:00", "message": MESSAGE}],
         "has_more": True,
     }
-    when = datetime.datetime(2026, 2, 1, tzinfo=datetime.timezone.utc)
+    when = datetime.datetime(2026, 2, 1, tzinfo=datetime.UTC)
     pins = await client.channel.get_pinned_messages(1, before=when, limit=10)
     assert calls[-1]["method"] == "GET"
     assert calls[-1]["path"] == "/channels/1/messages/pins"
@@ -235,7 +235,7 @@ async def test_no_content_methods_return_none(capture_client, name, args):
 
 async def test_bulk_delete_returns_none_and_checks_count(capture_client):
     client, calls = capture_client
-    now = datetime.datetime.now(datetime.timezone.utc)
+    now = datetime.datetime.now(datetime.UTC)
     # Build a fresh snowflake from the current time so the age check passes.
     fresh = (int(now.timestamp() * 1000) - 1420070400000) << 22
     assert await client.channel.bulk_delete_messages(1, [fresh, fresh + 1]) is None
@@ -330,6 +330,6 @@ async def test_archived_threads_return_thread_list(capture_client, name, suffix)
 
 async def test_archived_threads_datetime_before_is_iso8601(capture_client):
     client, calls = capture_client
-    when = datetime.datetime(2026, 1, 1, tzinfo=datetime.timezone.utc)
+    when = datetime.datetime(2026, 1, 1, tzinfo=datetime.UTC)
     await client.channel.get_public_archived_threads(1, before=when)
     assert calls[-1]["params"]["before"] == when.isoformat()

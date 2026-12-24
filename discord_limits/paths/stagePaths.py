@@ -1,4 +1,4 @@
-from typing import TYPE_CHECKING, Any, Optional
+from typing import TYPE_CHECKING, Any
 
 from discord_limits.objects import StageInstance
 
@@ -19,7 +19,7 @@ class StagePaths:
         self._client = client
 
     async def create_stage_instance(
-        self, *, reason: Optional[str] = None, **payload: Any
+        self, *, reason: str | None = None, **payload: Any
     ) -> StageInstance:
         """Create a stage instance. The caller must be a moderator of the stage channel.
 
@@ -67,7 +67,7 @@ class StagePaths:
         return await self._client._request("GET", path, model=StageInstance)
 
     async def edit_stage_instance(
-        self, channel_id: int, *, reason: Optional[str] = None, **payload: Any
+        self, channel_id: int, *, reason: str | None = None, **payload: Any
     ) -> StageInstance:
         """Edit a stage instance. The caller must be a moderator of the stage channel.
 
@@ -98,7 +98,7 @@ class StagePaths:
         )
 
     async def delete_stage_instance(
-        self, channel_id: int, reason: Optional[str] = None
+        self, channel_id: int, reason: str | None = None
     ) -> None:
         """Delete a stage instance. The caller must be a moderator of the stage channel.
 

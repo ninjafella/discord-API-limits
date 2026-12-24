@@ -299,7 +299,7 @@ async def test_non_ascii_filenames_are_not_percent_encoded(make_client):
 
     client = await make_client([("POST", "/channels/{cid}/messages", create)])
     await client.channel.create_message(2, files=[File(PNG, "ü.png")])
-    assert 'filename="ü.png"'.encode("utf8") in seen["body"]
+    assert 'filename="ü.png"'.encode() in seen["body"]
     assert b"%C3%BC" not in seen["body"]
 
 

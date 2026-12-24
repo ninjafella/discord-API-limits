@@ -1,4 +1,4 @@
-from typing import TYPE_CHECKING, Any, Dict, List, Optional
+from typing import TYPE_CHECKING, Any
 
 from discord_limits.errors import InvalidParams
 from discord_limits.objects import Channel, Connection, Guild, Member, User
@@ -23,7 +23,7 @@ class UserPaths:
         self._client = client
 
     async def _bearer_request(
-        self, path: str, bearer_token: Optional[str], **kwargs: Any
+        self, path: str, bearer_token: str | None, **kwargs: Any
     ) -> Any:
         """Send a GET with the bot token, or with ``bearer_token`` if one is given.
 
@@ -81,9 +81,9 @@ class UserPaths:
 
     async def edit_current_user(
         self,
-        username: Optional[str] = None,
-        avatar: Optional[str] = None,
-        banner: Optional[str] = None,
+        username: str | None = None,
+        avatar: str | None = None,
+        banner: str | None = None,
     ) -> User:
         """Edit the current user.
 
@@ -102,7 +102,7 @@ class UserPaths:
             The updated user.
         """
         path = "/users/@me"
-        payload: Dict[str, Any] = {}
+        payload: dict[str, Any] = {}
         if username is not None:
             payload["username"] = username
         if avatar is not None:
@@ -114,10 +114,10 @@ class UserPaths:
     async def get_current_user_guilds(
         self,
         limit: int = 200,
-        before: Optional[int] = None,
-        after: Optional[int] = None,
+        before: int | None = None,
+        after: int | None = None,
         with_counts: bool = False,
-    ) -> List[Guild]:
+    ) -> list[Guild]:
         """Get the guilds the current user is in.
 
         For an OAuth2 token this needs the ``guilds`` scope. With the default
@@ -149,10 +149,10 @@ class UserPaths:
         """
         path = "/users/@me/guilds"
         # Discord rejects anything outside 1-200; fail early with a clear error.
-        if 1 > limit or limit > 200:
+        if limit < 1 or limit > 200:
             raise InvalidParams("limit must be between 1 and 200")
 
-        params: Dict[str, Any] = {"limit": limit}
+        params: dict[str, Any] = {"limit": limit}
         if before is not None:
             params["before"] = before
         if after is not None:
@@ -165,7 +165,7 @@ class UserPaths:
         )
 
     async def get_current_user_guild_member(
-        self, guild_id: int, *, bearer_token: Optional[str] = None
+        self, guild_id: int, *, bearer_token: str | None = None
     ) -> Member:
         """Get the current user's member object in a guild.
 
@@ -199,7 +199,7 @@ class UserPaths:
         path = f"/users/@me/guilds/{guild_id}"
         await self._client._request("DELETE", path)
 
-    async def create_DM(self, recipient_id: int) -> Channel:
+    async def create_DM(self, recipient_id: int) -> Channel:  # noqa: N802 (public 2.x name)
         """Open a DM with a user.
 
         If a DM with that user already exists, Discord returns it instead of
@@ -223,8 +223,8 @@ class UserPaths:
 
         return await self._client._request("POST", path, json=payload, model=Channel)
 
-    async def create_group_DM(
-        self, access_tokens: List[str], nicks: Optional[Dict[int, str]] = None
+    async def create_group_DM(  # noqa: N802 (public 2.x name)
+        self, access_tokens: list[str], nicks: dict[int, str] | None = None
     ) -> Channel:
         """Open a group DM.
 
@@ -243,7 +243,7 @@ class UserPaths:
         Channel
             The group DM channel.
         """
-        payload: Dict[str, Any] = {
+        payload: dict[str, Any] = {
             "access_tokens": access_tokens,
         }
         if nicks is not None:
@@ -253,8 +253,8 @@ class UserPaths:
         return await self._client._request("POST", path, json=payload, model=Channel)
 
     async def get_connections(
-        self, *, bearer_token: Optional[str] = None
-    ) -> List[Connection]:
+        self, *, bearer_token: str | None = None
+    ) -> list[Connection]:
         """Get the current user's connected accounts (Twitch, GitHub, ...).
 
         This needs an OAuth2 bearer token with the ``connections`` scope; a

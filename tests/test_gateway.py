@@ -253,7 +253,7 @@ async def test_unparseable_payload_falls_back_to_dict(fake_discord):
         await conn.dispatch("MESSAGE_UPDATE", {"id": "10", "channel_id": "20"}, 1)
         await conn.serve()
 
-    fake, client = await fake_discord(script)
+    _fake, client = await fake_discord(script)
     gateway = Gateway(client, Intents.default())
     updates = []
 
@@ -272,7 +272,7 @@ async def test_handler_errors_are_logged_and_others_still_run(fake_discord, capl
         await conn.dispatch("MESSAGE_CREATE", MESSAGE, 1)
         await conn.serve()
 
-    fake, client = await fake_discord(script)
+    _fake, client = await fake_discord(script)
     gateway = Gateway(client, Intents.default())
     ran = []
 
@@ -298,7 +298,7 @@ async def test_wait_for_with_check_and_timeout(fake_discord):
         await conn.dispatch("MESSAGE_CREATE", {**MESSAGE, "id": "2"}, 2)
         await conn.serve()
 
-    fake, client = await fake_discord(script)
+    _fake, client = await fake_discord(script)
     gateway = Gateway(client, Intents.default())
     task = asyncio.create_task(gateway.connect())
     try:
@@ -578,7 +578,7 @@ async def test_close_before_hello_backs_off(fake_discord, monkeypatch):
     async def script(conn, index):
         await conn.ws.close(code=4000)
 
-    fake, client = await fake_discord(script)
+    _fake, client = await fake_discord(script)
     gateway = Gateway(client, Intents.default())
     seen = record_backoffs(monkeypatch, gateway)
     await run_until(gateway, lambda: len(seen) >= 3)
@@ -591,7 +591,7 @@ async def test_close_after_identify_backs_off(fake_discord, monkeypatch):
         await conn.recv()
         await conn.ws.close(code=4008)  # rate limited
 
-    fake, client = await fake_discord(script)
+    _fake, client = await fake_discord(script)
     gateway = Gateway(client, Intents.default())
     seen = record_backoffs(monkeypatch, gateway)
     await run_until(gateway, lambda: len(seen) >= 3)
@@ -746,18 +746,18 @@ async def test_close_during_handshake_stops_connect(fake_discord, monkeypatch):
         identified.append(await conn.recv())
         await conn.serve()
 
-    fake, client = await fake_discord(script)
+    _fake, client = await fake_discord(script)
     original = aiohttp.ClientSession.ws_connect
 
     def slow_ws_connect(self, *args, **kwargs):
         context = original(self, *args, **kwargs)
 
         class Slow:
-            async def __aenter__(self_):
+            async def __aenter__(self_):  # noqa: N805 (self is the ClientSession)
                 await asyncio.sleep(0.2)
                 return await context.__aenter__()
 
-            async def __aexit__(self_, *exc):
+            async def __aexit__(self_, *exc):  # noqa: N805
                 return await context.__aexit__(*exc)
 
         return Slow()

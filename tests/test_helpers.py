@@ -19,9 +19,9 @@ def test_snowflake_time_epoch():
     # A snowflake of 0 corresponds to the Discord epoch, 2015-01-01 UTC.
     result = helpers.snowflake_time(0)
     assert result == datetime.datetime(
-        2015, 1, 1, tzinfo=datetime.timezone.utc
+        2015, 1, 1, tzinfo=datetime.UTC
     )
-    assert result.tzinfo is datetime.timezone.utc
+    assert result.tzinfo is datetime.UTC
 
 
 def test_snowflake_time_is_monotonic():
@@ -37,19 +37,19 @@ def test_snowflake_time_known_value():
 
 
 def test_bulk_delete_rejects_old_messages():
-    old_dt = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=30)
+    old_dt = datetime.datetime.now(datetime.UTC) - datetime.timedelta(days=30)
     with pytest.raises(OldMessageID):
         helpers.check_bulk_delete_ids([_snowflake_for(old_dt)])
 
 
 def test_bulk_delete_allows_recent_messages():
-    recent_dt = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=1)
+    recent_dt = datetime.datetime.now(datetime.UTC) - datetime.timedelta(days=1)
     # Should not raise.
     helpers.check_bulk_delete_ids([_snowflake_for(recent_dt)])
 
 
 def test_bulk_delete_reports_offending_id():
-    old_dt = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=30)
+    old_dt = datetime.datetime.now(datetime.UTC) - datetime.timedelta(days=30)
     offending = _snowflake_for(old_dt)
     with pytest.raises(OldMessageID) as exc_info:
         helpers.check_bulk_delete_ids([offending])

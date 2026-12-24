@@ -7,9 +7,10 @@ read straight from its ID without an API call.
 """
 
 import datetime
+
 from .errors import OldMessageID
 
-__all__ = ["snowflake_time", "check_bulk_delete_ids"]
+__all__ = ["check_bulk_delete_ids", "snowflake_time"]
 
 # Note: the Discord epoch, 1420070400000 ms, is 2015-01-01T00:00:00Z.
 
@@ -39,7 +40,7 @@ def snowflake_time(id: int, /) -> datetime.datetime:
     # leaves milliseconds since the Discord epoch. Add the epoch to get Unix
     # milliseconds, then divide to get seconds.
     timestamp = ((id >> 22) + 1420070400000) / 1000
-    return datetime.datetime.fromtimestamp(timestamp, tz=datetime.timezone.utc)
+    return datetime.datetime.fromtimestamp(timestamp, tz=datetime.UTC)
 
 
 def check_bulk_delete_ids(message_ids: list[int]):
@@ -60,7 +61,7 @@ def check_bulk_delete_ids(message_ids: list[int]):
     OldMessageID
         On the first message ID that is 14 days old or older.
     """
-    now = datetime.datetime.now(datetime.timezone.utc)
+    now = datetime.datetime.now(datetime.UTC)
     for message in message_ids:
         if (now - snowflake_time(int(message))) >= datetime.timedelta(days=14):
             raise OldMessageID(

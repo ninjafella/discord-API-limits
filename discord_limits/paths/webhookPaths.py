@@ -1,8 +1,8 @@
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Sequence, Union
-
-from discord_limits.file import File, _attachments_for
+from collections.abc import Sequence
+from typing import TYPE_CHECKING, Any
 
 from discord_limits.errors import InvalidParams
+from discord_limits.file import File, _attachments_for
 from discord_limits.objects import Attachment, Embed, Message, Webhook
 
 if TYPE_CHECKING:
@@ -28,8 +28,8 @@ class WebhookPaths:
         self,
         channel_id: int,
         name: str,
-        reason: Optional[str] = None,
-        avatar: Optional[str] = None,
+        reason: str | None = None,
+        avatar: str | None = None,
     ) -> Webhook:
         """Create a webhook. Needs the ``MANAGE_WEBHOOKS`` permission.
 
@@ -51,7 +51,7 @@ class WebhookPaths:
             The webhook that was created.
         """
         path = f"/channels/{channel_id}/webhooks"
-        payload: Dict[str, Any] = {
+        payload: dict[str, Any] = {
             "name": name,
         }
         if avatar is not None:
@@ -65,7 +65,7 @@ class WebhookPaths:
             model=Webhook,
         )
 
-    async def get_channel_webhooks(self, channel_id: int) -> List[Webhook]:
+    async def get_channel_webhooks(self, channel_id: int) -> list[Webhook]:
         """Get the webhooks of a channel. Needs the ``MANAGE_WEBHOOKS`` permission.
 
         Parameters
@@ -81,7 +81,7 @@ class WebhookPaths:
         path = f"/channels/{channel_id}/webhooks"
         return await self._client._request("GET", path, model=Webhook, many=True)
 
-    async def get_guild_webhooks(self, guild_id: int) -> List[Webhook]:
+    async def get_guild_webhooks(self, guild_id: int) -> list[Webhook]:
         """Get the webhooks of a guild. Needs the ``MANAGE_WEBHOOKS`` permission.
 
         Parameters
@@ -139,10 +139,10 @@ class WebhookPaths:
     async def edit_webhook(
         self,
         webhook_id: int,
-        name: Optional[str] = None,
-        channel_id: Optional[int] = None,
-        reason: Optional[str] = None,
-        avatar: Optional[str] = None,
+        name: str | None = None,
+        channel_id: int | None = None,
+        reason: str | None = None,
+        avatar: str | None = None,
     ) -> Webhook:
         """Edit a webhook. Needs the ``MANAGE_WEBHOOKS`` permission.
 
@@ -165,7 +165,7 @@ class WebhookPaths:
             The updated webhook.
         """
         path = f"/webhooks/{webhook_id}"
-        payload: Dict[str, Any] = {}
+        payload: dict[str, Any] = {}
         if name is not None:
             payload["name"] = name
         if channel_id is not None:
@@ -185,9 +185,9 @@ class WebhookPaths:
         self,
         webhook_id: int,
         webhook_token: str,
-        name: Optional[str] = None,
-        reason: Optional[str] = None,
-        avatar: Optional[str] = None,
+        name: str | None = None,
+        reason: str | None = None,
+        avatar: str | None = None,
     ) -> Webhook:
         """Edit a webhook using its token instead of the bot token.
 
@@ -213,7 +213,7 @@ class WebhookPaths:
             The updated webhook, without its ``user`` field.
         """
         path = f"/webhooks/{webhook_id}/{webhook_token}"
-        payload: Dict[str, Any] = {}
+        payload: dict[str, Any] = {}
 
         if name is not None:
             payload["name"] = name
@@ -230,7 +230,7 @@ class WebhookPaths:
         )
 
     async def delete_webhook(
-        self, webhook_id: int, reason: Optional[str] = None
+        self, webhook_id: int, reason: str | None = None
     ) -> None:
         """Delete a webhook. Needs the ``MANAGE_WEBHOOKS`` permission.
 
@@ -247,7 +247,7 @@ class WebhookPaths:
         )
 
     async def delete_webhook_with_token(
-        self, webhook_id: int, webhook_token: str, reason: Optional[str] = None
+        self, webhook_id: int, webhook_token: str, reason: str | None = None
     ) -> None:
         """Delete a webhook using its token instead of the bot token.
 
@@ -270,21 +270,21 @@ class WebhookPaths:
         webhook_id: int,
         webhook_token: str,
         wait: bool = False,
-        thread_id: Optional[int] = None,
-        content: Optional[str] = None,
-        username: Optional[str] = None,
-        avatar_url: Optional[str] = None,
+        thread_id: int | None = None,
+        content: str | None = None,
+        username: str | None = None,
+        avatar_url: str | None = None,
         tts: bool = False,
-        embeds: Optional[List[Union[Embed, Dict[str, Any]]]] = None,
+        embeds: list[Embed | dict[str, Any]] | None = None,
         allowed_mentions: Any = None,
-        components: Optional[List[Any]] = None,
-        flags: Optional[int] = None,
-        thread_name: Optional[str] = None,
+        components: list[Any] | None = None,
+        flags: int | None = None,
+        thread_name: str | None = None,
         with_components: bool = False,
-        applied_tags: Optional[List[int]] = None,
-        poll: Optional[Dict[str, Any]] = None,
-        files: Optional[Sequence[File]] = None,
-    ) -> Optional[Message]:
+        applied_tags: list[int] | None = None,
+        poll: dict[str, Any] | None = None,
+        files: Sequence[File] | None = None,
+    ) -> Message | None:
         """Send a message through a webhook.
 
         Parameters
@@ -362,7 +362,7 @@ class WebhookPaths:
 
         # Both query flags default to false on Discord's side, so only send
         # them when they are turned on.
-        params: Dict[str, Any] = {}
+        params: dict[str, Any] = {}
         if wait:
             params["wait"] = wait
         if thread_id is not None:
@@ -370,7 +370,7 @@ class WebhookPaths:
         if with_components:
             params["with_components"] = with_components
 
-        payload: Dict[str, Any] = {}
+        payload: dict[str, Any] = {}
 
         if content is not None:
             payload["content"] = content
@@ -415,7 +415,7 @@ class WebhookPaths:
         webhook_id: int,
         webhook_token: str,
         message_id: int,
-        thread_id: Optional[int] = None,
+        thread_id: int | None = None,
     ) -> Message:
         """Get a message the webhook sent.
 
@@ -436,7 +436,7 @@ class WebhookPaths:
             The message.
         """
         path = f"/webhooks/{webhook_id}/{webhook_token}/messages/{message_id}"
-        params: Dict[str, Any] = {}
+        params: dict[str, Any] = {}
         if thread_id is not None:
             params["thread_id"] = thread_id
         return await self._client._request(
@@ -448,14 +448,14 @@ class WebhookPaths:
         webhook_id: int,
         webhook_token: str,
         message_id: int,
-        thread_id: Optional[int] = None,
-        content: Optional[str] = None,
-        embeds: Optional[List[Union[Embed, Dict[str, Any]]]] = None,
+        thread_id: int | None = None,
+        content: str | None = None,
+        embeds: list[Embed | dict[str, Any]] | None = None,
         allowed_mentions: Any = None,
-        components: Optional[List[Any]] = None,
+        components: list[Any] | None = None,
         with_components: bool = False,
-        attachments: Optional[Sequence[Union[Attachment, Dict[str, Any]]]] = None,
-        files: Optional[Sequence[File]] = None,
+        attachments: Sequence[Attachment | dict[str, Any]] | None = None,
+        files: Sequence[File] | None = None,
     ) -> Message:
         """Edit a message the webhook sent.
 
@@ -501,7 +501,7 @@ class WebhookPaths:
         """
         path = f"/webhooks/{webhook_id}/{webhook_token}/messages/{message_id}"
 
-        params: Dict[str, Any] = {}
+        params: dict[str, Any] = {}
         if thread_id is not None:
             params["thread_id"] = thread_id
         if with_components:
@@ -509,7 +509,7 @@ class WebhookPaths:
 
         # Only send fields the caller specified; these edit fields are nullable,
         # so sending null would wipe existing content/embeds/components.
-        payload: Dict[str, Any] = {}
+        payload: dict[str, Any] = {}
         if content is not None:
             payload["content"] = content
         if embeds is not None:
@@ -534,7 +534,7 @@ class WebhookPaths:
         webhook_id: int,
         webhook_token: str,
         message_id: int,
-        thread_id: Optional[int] = None,
+        thread_id: int | None = None,
     ) -> None:
         """Delete a message the webhook sent.
 
@@ -550,7 +550,7 @@ class WebhookPaths:
             ID of the thread the message is in, by default None
         """
         path = f"/webhooks/{webhook_id}/{webhook_token}/messages/{message_id}"
-        params: Dict[str, Any] = {}
+        params: dict[str, Any] = {}
         if thread_id is not None:
             params["thread_id"] = thread_id
         await self._client._request("DELETE", path, params=params, auth=False)

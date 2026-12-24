@@ -41,7 +41,7 @@ from __future__ import annotations
 import asyncio
 import datetime
 import hashlib
-from typing import Any, Dict, Optional
+from typing import Any, Self
 
 from aiolimiter import AsyncLimiter
 
@@ -61,7 +61,7 @@ _ID_ROOTS = frozenset({"channels", "guilds"})
 _TOKEN_ROOTS = frozenset({"webhooks", "interactions"})
 
 
-def _route_key(method: str, path: str, metadata: Optional[str] = None) -> tuple[str, str]:
+def _route_key(method: str, path: str, metadata: str | None = None) -> tuple[str, str]:
     """Split a request into its route and its major parameter.
 
     Parameters
@@ -159,20 +159,20 @@ class BucketHandler:
 
     def __init__(self, key: str) -> None:
         self.key: str = key
-        self.limit: Optional[int] = None
-        self.remaining: Optional[int] = None
-        self.reset: Optional[datetime.datetime] = None
-        self.retry_after: Optional[float] = None
+        self.limit: int | None = None
+        self.remaining: int | None = None
+        self.reset: datetime.datetime | None = None
+        self.retry_after: float | None = None
 
         # When the window ends, on the event loop's monotonic clock. Worked
         # out from X-RateLimit-Reset-After (a duration), so a wrong system
         # clock doesn't matter. None when unknown.
-        self._reset_at: Optional[float] = None
+        self._reset_at: float | None = None
         # X-RateLimit-Reset of the window ``remaining`` belongs to. Every
         # response in one window reports the same value, so a larger value
         # means a new window, and a smaller one means a late response from
         # an old window.
-        self._window: Optional[float] = None
+        self._window: float | None = None
         # True once any response has been seen for this bucket, even one
         # without rate-limit headers (in which case ``limit`` stays None and
         # the bucket doesn't limit anything).
@@ -195,7 +195,7 @@ class BucketHandler:
         # The task that re-opens the gate after a 429. Kept so it isn't
         # garbage collected while sleeping, which would leave the bucket
         # closed for good.
-        self._unlock_task: Optional[asyncio.Task[None]] = None
+        self._unlock_task: asyncio.Task[None] | None = None
 
     @property
     def is_idle(self) -> bool:
@@ -213,7 +213,7 @@ class BucketHandler:
             return True
         return asyncio.get_running_loop().time() >= self._reset_at
 
-    async def __aenter__(self) -> "BucketHandler":
+    async def __aenter__(self) -> Self:
         """Wait until a request is allowed on this bucket, then reserve it.
 
         Returns
@@ -267,11 +267,11 @@ class BucketHandler:
             else:
                 try:
                     await asyncio.wait_for(self._updated.wait(), timeout=1.0)
-                except asyncio.TimeoutError:
+                except TimeoutError:
                     # Nothing arrived: assume the window has passed.
                     self.remaining = self.limit
 
-    async def __aexit__(self, *exc_info: Any) -> None:
+    async def __aexit__(self, *exc_info: object) -> None:
         """Finish the request. Releases the probe lock if this was the probe.
 
         Parameters
@@ -317,7 +317,7 @@ class BucketHandler:
                     self._reset_at = asyncio.get_running_loop().time() + reset_after
                 if reset is not None:
                     self.reset = datetime.datetime.fromtimestamp(
-                        reset, datetime.timezone.utc
+                        reset, datetime.UTC
                     )
             elif reset == self._window:
                 # Same window: responses can arrive out of order, so keep the
@@ -408,16 +408,16 @@ class ClientRateLimits:
     """
 
     def __init__(self) -> None:
-        self.buckets: Dict[str, BucketHandler] = {}
-        self.route_hashes: Dict[str, str] = {}
+        self.buckets: dict[str, BucketHandler] = {}
+        self.route_hashes: dict[str, str] = {}
         self.global_limiter: AsyncLimiter = AsyncLimiter(_GLOBAL_LIMIT_PER_SECOND, 1)
         # Closed while the whole client is cooling down after a global 429.
         self._global_open: asyncio.Event = asyncio.Event()
         self._global_open.set()
-        self._global_unlock_task: Optional[asyncio.Task[None]] = None
+        self._global_unlock_task: asyncio.Task[None] | None = None
 
     def get_bucket(
-        self, method: str, path: str, metadata: Optional[str] = None
+        self, method: str, path: str, metadata: str | None = None
     ) -> BucketHandler:
         """Return the bucket a request belongs to, creating it if needed.
 
@@ -445,7 +445,7 @@ class ClientRateLimits:
             self.buckets[key] = bucket
         return bucket
 
-    def _learn_hash(self, method: str, path: str, metadata: Optional[str], bucket_hash: str, bucket: BucketHandler) -> None:
+    def _learn_hash(self, method: str, path: str, metadata: str | None, bucket_hash: str, bucket: BucketHandler) -> None:
         """Record the hash Discord reported for a request's route.
 
         If the bucket was stored under a placeholder key (the route, because

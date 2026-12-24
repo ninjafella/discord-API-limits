@@ -1,7 +1,7 @@
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Sequence, Union
+from collections.abc import Sequence
+from typing import TYPE_CHECKING, Any
 
 from discord_limits.file import File, _attachments_for
-
 from discord_limits.objects import Attachment, Embed, InteractionCallbackResponse, Message
 
 if TYPE_CHECKING:
@@ -29,11 +29,11 @@ class InteractionsPaths:
         interaction_id: int,
         interaction_token: str,
         type: int,
-        data: Optional[Dict[str, Any]] = None,
+        data: dict[str, Any] | None = None,
         *,
         with_response: bool = False,
-        files: Optional[Sequence[File]] = None,
-    ) -> Optional[InteractionCallbackResponse]:
+        files: Sequence[File] | None = None,
+    ) -> InteractionCallbackResponse | None:
         """Respond to an interaction.
 
         Parameters
@@ -59,7 +59,7 @@ class InteractionsPaths:
             The callback response if ``with_response`` is True, otherwise None.
         """
         path = f"/interactions/{interaction_id}/{interaction_token}/callback"
-        payload: Dict[str, Any] = {"type": type}
+        payload: dict[str, Any] = {"type": type}
         if data is not None:
             payload["data"] = dict(data)
         if files:
@@ -104,12 +104,12 @@ class InteractionsPaths:
         self,
         application_id: int,
         interaction_token: str,
-        content: Optional[str] = None,
-        embeds: Optional[List[Union[Embed, Dict[str, Any]]]] = None,
+        content: str | None = None,
+        embeds: list[Embed | dict[str, Any]] | None = None,
         allowed_mentions: Any = None,
-        components: Optional[List[Any]] = None,
-        attachments: Optional[Sequence[Union[Attachment, Dict[str, Any]]]] = None,
-        files: Optional[Sequence[File]] = None,
+        components: list[Any] | None = None,
+        attachments: Sequence[Attachment | dict[str, Any]] | None = None,
+        files: Sequence[File] | None = None,
     ) -> Message:
         """Edit the initial response to an interaction.
 
@@ -150,7 +150,7 @@ class InteractionsPaths:
 
         # Only send fields the caller specified; these edit fields are nullable,
         # so sending null would wipe existing content/embeds/components.
-        payload: Dict[str, Any] = {}
+        payload: dict[str, Any] = {}
         if content is not None:
             payload["content"] = content
         if embeds is not None:
@@ -188,13 +188,13 @@ class InteractionsPaths:
         self,
         application_id: int,
         interaction_token: str,
-        content: Optional[str] = None,
-        tts: Optional[bool] = None,
-        embeds: Optional[List[Union[Embed, Dict[str, Any]]]] = None,
+        content: str | None = None,
+        tts: bool | None = None,
+        embeds: list[Embed | dict[str, Any]] | None = None,
         allowed_mentions: Any = None,
-        components: Optional[List[Any]] = None,
-        flags: Optional[int] = None,
-        files: Optional[Sequence[File]] = None,
+        components: list[Any] | None = None,
+        flags: int | None = None,
+        files: Sequence[File] | None = None,
     ) -> Message:
         """Send a follow-up message for an interaction.
 
@@ -229,7 +229,7 @@ class InteractionsPaths:
         """
         path = f"/webhooks/{application_id}/{interaction_token}"
 
-        payload: Dict[str, Any] = {}
+        payload: dict[str, Any] = {}
 
         if content is not None:
             payload["content"] = content
@@ -280,12 +280,12 @@ class InteractionsPaths:
         application_id: int,
         interaction_token: str,
         message_id: int,
-        content: Optional[str] = None,
-        embeds: Optional[List[Union[Embed, Dict[str, Any]]]] = None,
+        content: str | None = None,
+        embeds: list[Embed | dict[str, Any]] | None = None,
         allowed_mentions: Any = None,
-        components: Optional[List[Any]] = None,
-        attachments: Optional[Sequence[Union[Attachment, Dict[str, Any]]]] = None,
-        files: Optional[Sequence[File]] = None,
+        components: list[Any] | None = None,
+        attachments: Sequence[Attachment | dict[str, Any]] | None = None,
+        files: Sequence[File] | None = None,
     ) -> Message:
         """Edit a follow-up message for an interaction.
 
@@ -328,7 +328,7 @@ class InteractionsPaths:
 
         # Only send fields the caller specified; these edit fields are nullable,
         # so sending null would wipe existing content/embeds/components.
-        payload: Dict[str, Any] = {}
+        payload: dict[str, Any] = {}
         if content is not None:
             payload["content"] = content
         if embeds is not None:
@@ -352,7 +352,7 @@ class InteractionsPaths:
         application_id: int,
         interaction_token: str,
         message_id: int,
-        thread_id: Optional[int] = None,
+        thread_id: int | None = None,
     ) -> None:
         """Delete a follow-up message for an interaction.
 
@@ -367,7 +367,7 @@ class InteractionsPaths:
         thread_id : int, optional
             ID of the thread the message is in, by default None
         """
-        params: Dict[str, Any] = {}
+        params: dict[str, Any] = {}
         if thread_id is not None:
             params["thread_id"] = thread_id
         path = f"/webhooks/{application_id}/{interaction_token}/messages/{message_id}"

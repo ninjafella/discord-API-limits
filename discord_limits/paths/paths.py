@@ -1,4 +1,4 @@
-from typing import TYPE_CHECKING, List
+from typing import TYPE_CHECKING
 
 from discord_limits.objects import (
     Application,
@@ -102,7 +102,7 @@ class Paths:
             self._client
         )  #: WebhookPaths: The webhook paths.
 
-    async def list_voice_regions(self) -> List[VoiceRegion]:
+    async def list_voice_regions(self) -> list[VoiceRegion]:
         """Get the voice regions that can be used as a channel's ``rtc_region``.
 
         Returns

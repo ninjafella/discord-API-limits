@@ -36,8 +36,9 @@ import logging
 import random
 import sys
 import weakref
+from collections.abc import Awaitable, Callable
 from contextlib import suppress
-from typing import TYPE_CHECKING, Any, Awaitable, Callable, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, ClassVar
 
 import aiohttp
 from aiolimiter import AsyncLimiter
@@ -98,11 +99,11 @@ class _IdentifyBucket:
         ``loop.time()`` of the last identify in this bucket.
     """
 
-    __slots__ = ("lock", "last")
+    __slots__ = ("last", "lock")
 
     def __init__(self) -> None:
         self.lock = asyncio.Lock()
-        self.last: Optional[float] = None
+        self.last: float | None = None
 
 
 class Gateway:
@@ -171,19 +172,19 @@ class Gateway:
     # asyncio locks belong to one event loop, so the buckets are kept per
     # loop (dropped when the loop is garbage collected), then keyed by
     # (token, bucket) so two bots in one process don't slow each other down.
-    _identify_buckets: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, Dict[Tuple[str, int], _IdentifyBucket]]" = (
-        weakref.WeakKeyDictionary()
-    )
+    _identify_buckets: ClassVar[
+        weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, dict[tuple[str, int], _IdentifyBucket]]
+    ] = weakref.WeakKeyDictionary()
     # Seconds between identifies in one bucket.
-    _identify_interval: float = 5.0
+    _identify_interval: ClassVar[float] = 5.0
 
     def __init__(
         self,
-        client: "DiscordClient",
+        client: DiscordClient,
         intents: Intents,
         *,
-        shard: Optional[Tuple[int, int]] = None,
-        presence: Optional[Dict[str, Any]] = None,
+        shard: tuple[int, int] | None = None,
+        presence: dict[str, Any] | None = None,
         large_threshold: int = 50,
         api_version: int = 10,
     ) -> None:
@@ -203,19 +204,19 @@ class Gateway:
         self._api_version = api_version
 
         # Session state, kept across reconnects so the session can resume.
-        self._session_id: Optional[str] = None
-        self._resume_url: Optional[str] = None
-        self._seq: Optional[int] = None
-        self._gateway_url: Optional[str] = None
-        self._session_start_limit: Optional[SessionStartLimit] = None
+        self._session_id: str | None = None
+        self._resume_url: str | None = None
+        self._seq: int | None = None
+        self._gateway_url: str | None = None
+        self._session_start_limit: SessionStartLimit | None = None
 
         # Connection state.
-        self._ws: Optional[aiohttp.ClientWebSocketResponse] = None
+        self._ws: aiohttp.ClientWebSocketResponse | None = None
         self._closing = False
         self._running = False
         # Set by close() to cut short any wait in connect(). Created in
         # connect(), because asyncio objects belong to one event loop.
-        self._stop: Optional[asyncio.Event] = None
+        self._stop: asyncio.Event | None = None
         # True once the current connection reached READY or RESUMED.
         self._established = False
         self._acked = True
@@ -223,26 +224,26 @@ class Gateway:
         self._heartbeat_closing = False
         # Set when Discord asked for a heartbeat, so the regular beat
         # restarts its interval instead of declaring the connection dead.
-        self._heartbeat_wake: Optional[asyncio.Event] = None
-        self._heartbeat_sent_at: Optional[float] = None
+        self._heartbeat_wake: asyncio.Event | None = None
+        self._heartbeat_sent_at: float | None = None
         self._failures = 0
         # Replaced on every connection: the limits are per connection.
         self._send_limiter = AsyncLimiter(_SENDS_PER_MINUTE, 60)
         self._presence_limiter = AsyncLimiter(_PRESENCE_UPDATES, _PRESENCE_PERIOD)
 
-        self.user: Optional[User] = None
-        self.latency: Optional[float] = None
+        self.user: User | None = None
+        self.latency: float | None = None
         # wait_until_ready() uses plain futures rather than an asyncio.Event,
         # so it works across event loops and can be reset per session.
         self._is_ready = False
-        self._ready_waiters: List["asyncio.Future[None]"] = []
+        self._ready_waiters: list[asyncio.Future[None]] = []
 
         # Event handlers and wait_for() futures, keyed by event name.
-        self._handlers: Dict[str, List[Handler]] = {}
-        self._waiters: Dict[str, List[Tuple["asyncio.Future[Any]", Optional[Check]]]] = {}
+        self._handlers: dict[str, list[Handler]] = {}
+        self._waiters: dict[str, list[tuple[asyncio.Future[Any], Check | None]]] = {}
         # Strong references to running handler tasks: the event loop only
         # keeps weak ones, so an unreferenced task can vanish mid-run.
-        self._tasks: set["asyncio.Task[Any]"] = set()
+        self._tasks: set[asyncio.Task[Any]] = set()
 
     # ------------------------------------------------------------------
     # Registering handlers
@@ -337,8 +338,8 @@ class Gateway:
         self,
         event: str,
         *,
-        check: Optional[Check] = None,
-        timeout: Optional[float] = None,
+        check: Check | None = None,
+        timeout: float | None = None,
     ) -> Any:
         """Wait for the next event of a kind, optionally one that passes a check.
 
@@ -380,7 +381,7 @@ class Gateway:
             raise ValueError("wait_for() needs a specific event name, not '*'.")
         if check is not None and inspect.iscoroutinefunction(check):
             raise TypeError("wait_for()'s check must be a plain function, not async.")
-        future: "asyncio.Future[Any]" = asyncio.get_running_loop().create_future()
+        future: asyncio.Future[Any] = asyncio.get_running_loop().create_future()
         entry = (future, check)
         self._waiters.setdefault(name, []).append(entry)
         try:
@@ -403,7 +404,7 @@ class Gateway:
         """
         if self._is_ready:
             return
-        future: "asyncio.Future[None]" = asyncio.get_running_loop().create_future()
+        future: asyncio.Future[None] = asyncio.get_running_loop().create_future()
         self._ready_waiters.append(future)
         try:
             await future
@@ -554,7 +555,7 @@ class Gateway:
         # heartbeat=None: Discord's own heartbeat is used, not WebSocket pings.
         async with session.ws_connect(url, max_msg_size=0, heartbeat=None) as ws:
             self._ws = ws
-            heartbeat: Optional["asyncio.Task[None]"] = None
+            heartbeat: asyncio.Task[None] | None = None
             try:
                 # close() may have run while the handshake was in progress,
                 # when there was no connection for it to close.
@@ -589,7 +590,7 @@ class Gateway:
 
         self._handle_close(ws.close_code)
 
-    async def _receive_hello(self, ws: aiohttp.ClientWebSocketResponse) -> Optional[float]:
+    async def _receive_hello(self, ws: aiohttp.ClientWebSocketResponse) -> float | None:
         """Wait for the ``HELLO`` payload that starts every connection.
 
         Parameters
@@ -647,7 +648,7 @@ class Gateway:
                 logger.warning("Gateway connection error: %s", ws.exception())
                 break
 
-    def _handle_close(self, code: Optional[int]) -> None:
+    def _handle_close(self, code: int | None) -> None:
         """Decide what to do after the connection closed.
 
         Parameters
@@ -684,7 +685,7 @@ class Gateway:
     # ------------------------------------------------------------------
 
     async def _handle_payload(
-        self, ws: aiohttp.ClientWebSocketResponse, payload: Dict[str, Any]
+        self, ws: aiohttp.ClientWebSocketResponse, payload: dict[str, Any]
     ) -> None:
         """Act on one payload from Discord.
 
@@ -809,7 +810,7 @@ class Gateway:
         self._tasks.add(task)
         task.add_done_callback(self._handler_done)
 
-    def _handler_done(self, task: "asyncio.Task[Any]") -> None:
+    def _handler_done(self, task: asyncio.Task[Any]) -> None:
         """Forget a finished handler task and log any exception it raised.
 
         Parameters
@@ -879,7 +880,7 @@ class Gateway:
         while True:
             try:
                 await asyncio.wait_for(wake.wait(), delay)
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 return
             wake.clear()
 
@@ -898,7 +899,7 @@ class Gateway:
         await self._send_now(ws, {"op": OpCode.HEARTBEAT, "d": self._seq})
 
     @staticmethod
-    async def _send_now(ws: aiohttp.ClientWebSocketResponse, payload: Dict[str, Any]) -> None:
+    async def _send_now(ws: aiohttp.ClientWebSocketResponse, payload: dict[str, Any]) -> None:
         """Send a payload straight away, checking Discord's size limit.
 
         Parameters
@@ -921,7 +922,7 @@ class Gateway:
             )
         await ws.send_str(text)
 
-    async def _send(self, payload: Dict[str, Any], limiter: Optional[AsyncLimiter] = None) -> None:
+    async def _send(self, payload: dict[str, Any], limiter: AsyncLimiter | None = None) -> None:
         """Send a command, respecting Discord's limit of 120 sends a minute.
 
         Parameters
@@ -960,7 +961,7 @@ class Gateway:
         ws : aiohttp.ClientWebSocketResponse
             The connection.
         """
-        data: Dict[str, Any] = {
+        data: dict[str, Any] = {
             "token": self._token,
             "intents": int(self.intents),
             "properties": {
@@ -1042,9 +1043,9 @@ class Gateway:
         self,
         *,
         status: str = "online",
-        activities: Optional[List[Dict[str, Any]]] = None,
+        activities: list[dict[str, Any]] | None = None,
         afk: bool = False,
-        since: Optional[int] = None,
+        since: int | None = None,
     ) -> None:
         """Change the bot's status and activity.
 
@@ -1091,9 +1092,9 @@ class Gateway:
         *,
         query: str = "",
         limit: int = 0,
-        user_ids: Optional[List[int]] = None,
+        user_ids: list[int] | None = None,
         presences: bool = False,
-        nonce: Optional[str] = None,
+        nonce: str | None = None,
     ) -> None:
         """Ask for a server's members. They arrive as ``GUILD_MEMBERS_CHUNK`` events.
 
@@ -1130,7 +1131,7 @@ class Gateway:
             If more than 100 ``user_ids`` are given, or ``nonce`` is over
             32 bytes.
         """
-        data: Dict[str, Any] = {"guild_id": str(guild_id), "limit": limit, "presences": presences}
+        data: dict[str, Any] = {"guild_id": str(guild_id), "limit": limit, "presences": presences}
         if user_ids is not None:
             if len(user_ids) > 100:
                 raise InvalidParams("request_guild_members takes at most 100 user_ids.")
@@ -1143,7 +1144,7 @@ class Gateway:
             data["nonce"] = nonce
         await self._send({"op": OpCode.REQUEST_GUILD_MEMBERS, "d": data})
 
-    async def request_soundboard_sounds(self, guild_ids: List[int]) -> None:
+    async def request_soundboard_sounds(self, guild_ids: list[int]) -> None:
         """Ask for servers' soundboard sounds.
 
         They arrive as one ``SOUNDBOARD_SOUNDS`` event per server.
@@ -1166,7 +1167,7 @@ class Gateway:
         )
 
     async def request_channel_info(
-        self, guild_id: int, fields: Optional[List[str]] = None
+        self, guild_id: int, fields: list[str] | None = None
     ) -> None:
         """Ask for extra information about a server's channels.
 
@@ -1198,7 +1199,7 @@ class Gateway:
     async def update_voice_state(
         self,
         guild_id: int,
-        channel_id: Optional[int],
+        channel_id: int | None,
         *,
         self_mute: bool = False,
         self_deaf: bool = False,
@@ -1242,12 +1243,12 @@ class Gateway:
     # ------------------------------------------------------------------
 
     @property
-    def session_id(self) -> Optional[str]:
+    def session_id(self) -> str | None:
         """The current session's ID, or None before ``READY``."""
         return self._session_id
 
     @property
-    def sequence(self) -> Optional[int]:
+    def sequence(self) -> int | None:
         """The sequence number of the last event received."""
         return self._seq
 

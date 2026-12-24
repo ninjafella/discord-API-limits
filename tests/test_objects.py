@@ -121,7 +121,7 @@ def test_nested_models_are_typed():
 def test_timestamps_become_aware_datetimes():
     msg = Message.from_dict(MESSAGE)
     assert msg.timestamp == datetime.datetime(
-        2026, 12, 21, 12, 0, tzinfo=datetime.timezone.utc
+        2026, 12, 21, 12, 0, tzinfo=datetime.UTC
     )
     assert msg.edited_timestamp is None
     assert msg.member.joined_at.year == 2020
@@ -140,7 +140,7 @@ def test_unknown_enum_values_stay_as_ints():
 
 
 def test_missing_required_field_raises_model_error():
-    with pytest.raises(ModelError, match="missing required field.*username"):
+    with pytest.raises(ModelError, match=r"missing required field.*username"):
         User.from_dict({"id": "1"})
 
 

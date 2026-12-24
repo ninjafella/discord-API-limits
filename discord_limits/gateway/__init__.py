@@ -33,4 +33,4 @@ from .client import Gateway
 from .enums import CloseCode, OpCode
 from .events import EVENT_MODELS
 
-__all__ = ["CloseCode", "EVENT_MODELS", "Gateway", "OpCode"]
+__all__ = ["EVENT_MODELS", "CloseCode", "Gateway", "OpCode"]

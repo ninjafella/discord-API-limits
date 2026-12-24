@@ -1,4 +1,4 @@
-from typing import TYPE_CHECKING, Any, Dict, Optional
+from typing import TYPE_CHECKING, Any
 
 from discord_limits.objects import Invite
 
@@ -24,7 +24,7 @@ class InvitePaths:
         *,
         with_counts: bool = True,
         with_expiration: bool = True,
-        guild_scheduled_event_id: Optional[int] = None,
+        guild_scheduled_event_id: int | None = None,
     ) -> Invite:
         """Get an invite.
 
@@ -48,14 +48,14 @@ class InvitePaths:
         """
         path = f"/invites/{invite_id}"
         # with_expiration is deliberately not sent: see the docstring.
-        params: Dict[str, Any] = {"with_counts": with_counts}
+        params: dict[str, Any] = {"with_counts": with_counts}
 
         if guild_scheduled_event_id is not None:
             params["guild_scheduled_event_id"] = guild_scheduled_event_id
 
         return await self._client._request("GET", path, params=params, model=Invite)
 
-    async def delete_invite(self, invite_id: str, reason: Optional[str] = None) -> Invite:
+    async def delete_invite(self, invite_id: str, reason: str | None = None) -> Invite:
         """Delete an invite.
 
         Needs ``MANAGE_CHANNELS`` on the invite's channel, or ``MANAGE_GUILD``

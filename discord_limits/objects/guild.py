@@ -196,7 +196,7 @@ class Member(Model):
         """
         until = self.communication_disabled_until
         return until is not None and until > datetime.datetime.now(
-            datetime.timezone.utc
+            datetime.UTC
         )
 
 

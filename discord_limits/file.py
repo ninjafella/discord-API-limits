@@ -15,7 +15,8 @@ from __future__ import annotations
 import base64
 import mimetypes
 import os
-from typing import Any, BinaryIO, Dict, List, Optional, Sequence, Union
+from collections.abc import Sequence
+from typing import Any, BinaryIO, Union
 
 from .objects.base import Model
 
@@ -70,14 +71,14 @@ class File:
     ... )
     """
 
-    __slots__ = ("data", "filename", "description", "content_type")
+    __slots__ = ("content_type", "data", "description", "filename")
 
     def __init__(
         self,
         fp: FileSource,
-        filename: Optional[str] = None,
+        filename: str | None = None,
         *,
-        description: Optional[str] = None,
+        description: str | None = None,
         spoiler: bool = False,
     ) -> None:
         if isinstance(fp, bytes):
@@ -112,8 +113,8 @@ class File:
 
 
 def _attachments_for(
-    files: Sequence[File], existing: Optional[Sequence[Any]] = None
-) -> List[Dict[str, Any]]:
+    files: Sequence[File], existing: Sequence[Any] | None = None
+) -> list[dict[str, Any]]:
     """Build the ``attachments`` list that goes with uploaded files.
 
     Discord links each uploaded file to the JSON body through an attachment
@@ -139,7 +140,7 @@ def _attachments_for(
     """
     # Accept models as well as dicts, so ``message.attachments`` can be
     # passed straight back when editing a message.
-    attachments: List[Dict[str, Any]] = [
+    attachments: list[dict[str, Any]] = [
         a.to_dict() if isinstance(a, Model) else dict(a) for a in (existing or [])
     ]
     # Compare IDs as strings: Discord's own IDs arrive as strings, and a
@@ -148,7 +149,7 @@ def _attachments_for(
     for index, file in enumerate(files):
         if str(index) in described:
             continue
-        entry: Dict[str, Any] = {"id": index, "filename": file.filename}
+        entry: dict[str, Any] = {"id": index, "filename": file.filename}
         if file.description is not None:
             entry["description"] = file.description
         attachments.append(entry)
@@ -165,7 +166,7 @@ _IMAGE_SIGNATURES = (
 )
 
 
-def image_data(fp: Union[FileSource, File]) -> str:
+def image_data(fp: FileSource | File) -> str:
     """Turn an image into the data URI Discord expects for avatars and icons.
 
     Use it for fields such as a user's or webhook's ``avatar``, a server's

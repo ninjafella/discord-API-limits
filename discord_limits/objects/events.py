@@ -610,7 +610,7 @@ class TypingStart(Model):
         datetime.datetime
             :attr:`timestamp` converted to an aware UTC datetime.
         """
-        return datetime.datetime.fromtimestamp(self.timestamp, datetime.timezone.utc)
+        return datetime.datetime.fromtimestamp(self.timestamp, datetime.UTC)
 
 
 # --------------------------------------------------------------------------- #
