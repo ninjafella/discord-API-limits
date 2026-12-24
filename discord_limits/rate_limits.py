@@ -316,9 +316,7 @@ class BucketHandler:
                 if reset_after is not None:
                     self._reset_at = asyncio.get_running_loop().time() + reset_after
                 if reset is not None:
-                    self.reset = datetime.datetime.fromtimestamp(
-                        reset, datetime.UTC
-                    )
+                    self.reset = datetime.datetime.fromtimestamp(reset, datetime.UTC)
             elif reset == self._window:
                 # Same window: responses can arrive out of order, so keep the
                 # lower count. Our own reservations may be ahead of Discord's.
@@ -416,9 +414,7 @@ class ClientRateLimits:
         self._global_open.set()
         self._global_unlock_task: asyncio.Task[None] | None = None
 
-    def get_bucket(
-        self, method: str, path: str, metadata: str | None = None
-    ) -> BucketHandler:
+    def get_bucket(self, method: str, path: str, metadata: str | None = None) -> BucketHandler:
         """Return the bucket a request belongs to, creating it if needed.
 
         Parameters
@@ -445,7 +441,9 @@ class ClientRateLimits:
             self.buckets[key] = bucket
         return bucket
 
-    def _learn_hash(self, method: str, path: str, metadata: str | None, bucket_hash: str, bucket: BucketHandler) -> None:
+    def _learn_hash(
+        self, method: str, path: str, metadata: str | None, bucket_hash: str, bucket: BucketHandler
+    ) -> None:
         """Record the hash Discord reported for a request's route.
 
         If the bucket was stored under a placeholder key (the route, because

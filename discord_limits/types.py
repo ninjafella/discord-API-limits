@@ -133,4 +133,3 @@ class BucketInfo(TypedDict):
     reset: datetime | None
     retry_after: float | None
     bucket_hash: str
-

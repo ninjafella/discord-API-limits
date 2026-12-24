@@ -233,6 +233,4 @@ class StickerPaths:
             A reason for this action that will be displayed in the audit log, by default None
         """
         path = f"/guilds/{guild_id}/stickers/{sticker_id}"
-        await self._client._request(
-            "DELETE", path, headers={"X-Audit-Log-Reason": reason}
-        )
+        await self._client._request("DELETE", path, headers={"X-Audit-Log-Reason": reason})

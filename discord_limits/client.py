@@ -112,9 +112,7 @@ def _to_json(value: Any) -> Any:
     return value
 
 
-def _build_form(
-    payload: Any, files: Sequence[File], form_fields: bool
-) -> FormData:
+def _build_form(payload: Any, files: Sequence[File], form_fields: bool) -> FormData:
     """Build a ``multipart/form-data`` body for an upload.
 
     Parameters
@@ -141,15 +139,11 @@ def _build_form(
             if value is not None:
                 form.add_field(key, str(value))
         file = files[0]
-        form.add_field(
-            "file", file.data, filename=file.filename, content_type=file.content_type
-        )
+        form.add_field("file", file.data, filename=file.filename, content_type=file.content_type)
         return form
 
     if payload is not None:
-        form.add_field(
-            "payload_json", _json.dumps(payload), content_type="application/json"
-        )
+        form.add_field("payload_json", _json.dumps(payload), content_type="application/json")
     for index, file in enumerate(files):
         form.add_field(
             f"files[{index}]",
@@ -350,9 +344,7 @@ class DiscordClient(Paths):
 
         # Discord asks bots to send a User-Agent of the form
         # "DiscordBot ($url, $versionNumber)"; extra product tokens may follow.
-        self._user_agent: str = (
-            f"DiscordBot (https://github.com/ninjafella/discord-API-limits {__version__}) Python/{python_version[0]}.{python_version[1]}.{python_version[2]} aiohttp/{aiohttp_version}"
-        )
+        self._user_agent: str = f"DiscordBot (https://github.com/ninjafella/discord-API-limits {__version__}) Python/{python_version[0]}.{python_version[1]}.{python_version[2]} aiohttp/{aiohttp_version}"
 
         self.max_attempts: int = max_attempts
 
@@ -491,9 +483,7 @@ class DiscordClient(Paths):
         if files:
             body = {"data": _build_form(json, files, form_fields)}
             # aiohttp writes the multipart Content-Type, with its boundary.
-            request_headers = {
-                k: v for k, v in request_headers.items() if k != "Content-Type"
-            }
+            request_headers = {k: v for k, v in request_headers.items() if k != "Content-Type"}
         else:
             body = {"json": json}
 
@@ -747,8 +737,7 @@ class DiscordClient(Paths):
         if files and len(files) > _MAX_FILES:
             # Checked up front, before any rate limit wait or HTTP attempt.
             raise InvalidParams(
-                f"Discord accepts at most {_MAX_FILES} files per message; "
-                f"got {len(files)}."
+                f"Discord accepts at most {_MAX_FILES} files per message; got {len(files)}."
             )
 
         # The client's own headers go last and so override any caller value.
@@ -872,18 +861,12 @@ class DiscordClient(Paths):
         # Error bodies carry Discord's error code and message, and a 429's
         # carries ``retry_after``. Only parse it if it claims to be JSON.
         try:
-            body = (
-                await response.json()
-                if response.content_type == "application/json"
-                else {}
-            )
+            body = await response.json() if response.content_type == "application/json" else {}
         except (ContentTypeError, ValueError):
             body = {}
 
         try:
-            _ErrorHandler.raise_for_status(
-                status=response.status, headers=headers, response=body
-            )
+            _ErrorHandler.raise_for_status(status=response.status, headers=headers, response=body)
         except TooManyRequests as e:
             # Pause before re-raising, so no other request gets in first.
             if e.is_global:
@@ -893,9 +876,7 @@ class DiscordClient(Paths):
                 bucket._lock_for(e.retry_after)
             raise
 
-    def set_new_token(
-        self, token: str | None, token_type: TokenType = "bot"
-    ) -> None:
+    def set_new_token(self, token: str | None, token_type: TokenType = "bot") -> None:
         """Replace the token used for subsequent requests.
 
         Parameters

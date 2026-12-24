@@ -58,10 +58,8 @@ class InvalidParams(Exception):
     """
 
 
-
 class NoResponse(Exception):
     """Raised when a request completes without producing a response object."""
-
 
 
 class MaxAttemptsReached(Exception):
@@ -74,14 +72,12 @@ class MaxAttemptsReached(Exception):
     """
 
 
-
 class ClientClosed(Exception):
     """Raised when a request is made on a client that has been closed.
 
     A closed client can't be reopened. Create a new
     :class:`~discord_limits.DiscordClient` instead.
     """
-
 
 
 @dataclass
@@ -169,20 +165,16 @@ class ServerError(ResponseError):
     """
 
 
-
 class InternalServerError(ServerError):
     """Raised for a 500 Internal Server Error response."""
-
 
 
 class GatewayUnavailable(ServerError):
     """Raised for 502 Bad Gateway, 503 Service Unavailable or 504 Gateway Timeout."""
 
 
-
 class UnknownError(ResponseError):
     """Raised for a 4xx status that has no more specific exception class."""
-
 
 
 class BadRequest(ResponseError):
@@ -194,20 +186,16 @@ class BadRequest(ResponseError):
     """
 
 
-
 class Unauthorized(ResponseError):
     """Raised for a 401 Unauthorized response (missing or invalid token)."""
-
 
 
 class Forbidden(ResponseError):
     """Raised for a 403 Forbidden response (the token lacks permission)."""
 
 
-
 class NotFound(ResponseError):
     """Raised for a 404 Not Found response (the resource doesn't exist)."""
-
 
 
 class TooManyRequests(ResponseError):
@@ -410,9 +398,7 @@ class _ErrorHandler:
         if status >= 400:
             context = ErrorContext(
                 status=status,
-                message=cls._error_messages.get(
-                    status, f"Request failed with status {status}"
-                ),
+                message=cls._error_messages.get(status, f"Request failed with status {status}"),
                 headers=headers,
                 raw_response=response or {},
             )

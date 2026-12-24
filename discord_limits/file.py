@@ -93,9 +93,7 @@ class File:
             self.data = fp.read()
             # Open files usually know their own path; BytesIO doesn't.
             name = getattr(fp, "name", None)
-            filename = filename or (
-                os.path.basename(name) if isinstance(name, str) else None
-            )
+            filename = filename or (os.path.basename(name) if isinstance(name, str) else None)
             if filename is None:
                 raise ValueError("A filename is required for this file object.")
 
@@ -104,9 +102,7 @@ class File:
 
         self.filename: str = filename
         self.description = description
-        self.content_type: str = (
-            mimetypes.guess_type(filename)[0] or "application/octet-stream"
-        )
+        self.content_type: str = mimetypes.guess_type(filename)[0] or "application/octet-stream"
 
     def __repr__(self) -> str:
         return f"<File filename={self.filename!r} size={len(self.data)}>"

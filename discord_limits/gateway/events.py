@@ -126,11 +126,7 @@ def _model_for(name: str, data: dict[str, Any]) -> type[Model] | None:
     # During an outage GUILD_CREATE carries only {"id", "unavailable": true}
     # instead of a full server. Parsing that as a Guild would fail (no name)
     # and fall back to a dict, so give it the model that actually fits.
-    if (
-        name == "GUILD_CREATE"
-        and data.get("unavailable") is True
-        and "name" not in data
-    ):
+    if name == "GUILD_CREATE" and data.get("unavailable") is True and "name" not in data:
         return UnavailableGuild
     return EVENT_MODELS.get(name)
 

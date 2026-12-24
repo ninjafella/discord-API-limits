@@ -70,37 +70,21 @@ class Paths:
         self.application: ApplicationPaths = ApplicationPaths(
             self._client
         )  #: ApplicationPaths: The application paths.
-        self.audit_logs: AuditPaths = AuditPaths(
-            self._client
-        )  #: AuditPaths: The audit log paths.
+        self.audit_logs: AuditPaths = AuditPaths(self._client)  #: AuditPaths: The audit log paths.
         self.auto_moderation: AutoModerationPaths = AutoModerationPaths(
             self._client
         )  #: AutoModerationPaths: The auto moderation paths
-        self.channel: ChannelPaths = ChannelPaths(
-            self._client
-        )  #: ChannelPaths: The channel paths.
-        self.emoji: EmojiPaths = EmojiPaths(
-            self._client
-        )  #: EmojiPaths: The emoji paths.
-        self.guild: GuildPaths = GuildPaths(
-            self._client
-        )  #: GuildPaths: The guild paths.
+        self.channel: ChannelPaths = ChannelPaths(self._client)  #: ChannelPaths: The channel paths.
+        self.emoji: EmojiPaths = EmojiPaths(self._client)  #: EmojiPaths: The emoji paths.
+        self.guild: GuildPaths = GuildPaths(self._client)  #: GuildPaths: The guild paths.
         self.interactions: InteractionsPaths = InteractionsPaths(
             self._client
         )  #: InteractionsPaths: The interactions paths
-        self.invite: InvitePaths = InvitePaths(
-            self._client
-        )  #: InvitePaths: The invite paths.
-        self.stage: StagePaths = StagePaths(
-            self._client
-        )  #: StagePaths: The stage paths.
-        self.sticker: StickerPaths = StickerPaths(
-            self._client
-        )  #: StickerPaths: The sticker paths.
+        self.invite: InvitePaths = InvitePaths(self._client)  #: InvitePaths: The invite paths.
+        self.stage: StagePaths = StagePaths(self._client)  #: StagePaths: The stage paths.
+        self.sticker: StickerPaths = StickerPaths(self._client)  #: StickerPaths: The sticker paths.
         self.user: UserPaths = UserPaths(self._client)  #: UserPaths: The users paths.
-        self.webhook: WebhookPaths = WebhookPaths(
-            self._client
-        )  #: WebhookPaths: The webhook paths.
+        self.webhook: WebhookPaths = WebhookPaths(self._client)  #: WebhookPaths: The webhook paths.
 
     async def list_voice_regions(self) -> list[VoiceRegion]:
         """Get the voice regions that can be used as a channel's ``rtc_region``.

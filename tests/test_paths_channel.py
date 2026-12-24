@@ -300,9 +300,7 @@ async def test_get_thread_member_with_member(capture_client):
 async def test_get_thread_members_params(capture_client):
     client, calls = capture_client
     calls.reply = [{"id": "9", "user_id": "2"}]
-    members = await client.channel.get_thread_members(
-        9, with_member=True, after=1, limit=10
-    )
+    members = await client.channel.get_thread_members(9, with_member=True, after=1, limit=10)
     assert calls[-1]["params"] == {"with_member": True, "after": 1, "limit": 10}
     assert calls[-1]["many"] is True
     assert isinstance(members[0], ThreadMember)

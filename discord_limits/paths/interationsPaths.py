@@ -164,9 +164,7 @@ class InteractionsPaths:
             payload["attachments"] = attachments
         if files:
             # Each uploaded file needs a matching attachments entry.
-            payload["attachments"] = _attachments_for(
-                files, payload.get("attachments")
-            )
+            payload["attachments"] = _attachments_for(files, payload.get("attachments"))
         return await self._client._request("PATCH", path, json=payload, files=files, model=Message)
 
     async def delete_original_interaction_response(
@@ -246,9 +244,7 @@ class InteractionsPaths:
 
         if files:
             # Each uploaded file needs a matching attachments entry.
-            payload["attachments"] = _attachments_for(
-                files, payload.get("attachments")
-            )
+            payload["attachments"] = _attachments_for(files, payload.get("attachments"))
         # Follow-ups behave like executing a webhook with wait=true, so Discord
         # always answers with the message.
         return await self._client._request("POST", path, json=payload, files=files, model=Message)
@@ -342,9 +338,7 @@ class InteractionsPaths:
             payload["attachments"] = attachments
         if files:
             # Each uploaded file needs a matching attachments entry.
-            payload["attachments"] = _attachments_for(
-                files, payload.get("attachments")
-            )
+            payload["attachments"] = _attachments_for(files, payload.get("attachments"))
         return await self._client._request("PATCH", path, json=payload, files=files, model=Message)
 
     async def delete_followup_message(

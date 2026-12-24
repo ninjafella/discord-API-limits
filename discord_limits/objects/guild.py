@@ -195,9 +195,7 @@ class Member(Model):
             True if :attr:`communication_disabled_until` is in the future.
         """
         until = self.communication_disabled_until
-        return until is not None and until > datetime.datetime.now(
-            datetime.UTC
-        )
+        return until is not None and until > datetime.datetime.now(datetime.UTC)
 
 
 @model
@@ -435,6 +433,4 @@ class Guild(Model):
         """
         if channel is None:
             return base_permissions(self, member, user_id=user_id)
-        return channel_permissions(
-            self, member, channel, parent=parent, user_id=user_id
-        )
+        return channel_permissions(self, member, channel, parent=parent, user_id=user_id)

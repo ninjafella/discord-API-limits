@@ -150,9 +150,7 @@ def _server_permissions(guild: Guild, member: Member, user_id: int | None) -> Pe
     return perms
 
 
-def base_permissions(
-    guild: Guild, member: Member, *, user_id: int | None = None
-) -> Permissions:
+def base_permissions(guild: Guild, member: Member, *, user_id: int | None = None) -> Permissions:
     """A member's server-wide permissions, ignoring channel overwrites.
 
     Parameters

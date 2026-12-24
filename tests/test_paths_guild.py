@@ -222,9 +222,7 @@ async def test_edit_channel_position_sends_array_returns_none(capture_client):
     client, calls = capture_client
     result = await client.guild.edit_channel_position(1, 2, 3, True, 4)
     assert result is None
-    assert calls[-1]["json"] == [
-        {"id": 2, "position": 3, "lock_permissions": True, "parent_id": 4}
-    ]
+    assert calls[-1]["json"] == [{"id": 2, "position": 3, "lock_permissions": True, "parent_id": 4}]
     assert calls[-1]["model"] is None
 
 
@@ -300,9 +298,7 @@ async def test_add_guild_member_returns_member_or_none(capture_client):
 async def test_bulk_ban(capture_client):
     client, calls = capture_client
     calls.reply = {"banned_users": ["5"], "failed_users": ["6"]}
-    result = await client.guild.bulk_ban(
-        1, [5, 6], delete_message_seconds=60, reason="raid"
-    )
+    result = await client.guild.bulk_ban(1, [5, 6], delete_message_seconds=60, reason="raid")
     call = calls[-1]
     assert call["method"] == "POST" and call["path"] == "/guilds/1/bulk-ban"
     assert call["json"] == {"user_ids": [5, 6], "delete_message_seconds": 60}

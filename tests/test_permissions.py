@@ -58,8 +58,7 @@ def _channel(*overwrites, type=0, channel_id=500, parent_id=None):
         type=type,
         parent_id=parent_id,
         permission_overwrites=[
-            PermissionOverwrite(id=i, type=t, allow=a, deny=d)
-            for i, t, a, d in overwrites
+            PermissionOverwrite(id=i, type=t, allow=a, deny=d) for i, t, a, d in overwrites
         ],
     )
 
@@ -283,13 +282,7 @@ def test_everyone_in_member_roles_isnt_applied_twice():
 
 @pytest.mark.parametrize("channel_type", [2, 13])
 def test_voice_channel_without_connect_keeps_only_viewing(channel_type):
-    everyone = (
-        P.VIEW_CHANNEL
-        | P.CONNECT
-        | P.SPEAK
-        | P.SEND_MESSAGES
-        | P.SET_VOICE_CHANNEL_STATUS
-    )
+    everyone = P.VIEW_CHANNEL | P.CONNECT | P.SPEAK | P.SEND_MESSAGES | P.SET_VOICE_CHANNEL_STATUS
     guild = _guild(everyone=everyone, mods=P.MANAGE_CHANNELS)
     channel = _channel((GUILD_ID, 0, P(0), P.CONNECT), type=channel_type)
     perms = channel_permissions(guild, _member(roles=[MODS]), channel)

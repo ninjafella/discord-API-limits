@@ -228,9 +228,7 @@ async def test_create_interaction_response_default_returns_none(capture_client):
 async def test_create_interaction_response_with_response(capture_client):
     client, calls = capture_client
     calls.reply = {"interaction": {"id": "1", "type": 2}, "resource": {"type": 4}}
-    result = await client.interactions.create_interaction_response(
-        1, "t", 4, with_response=True
-    )
+    result = await client.interactions.create_interaction_response(1, "t", 4, with_response=True)
     assert calls[-1]["params"] == {"with_response": True}
     assert isinstance(result, InteractionCallbackResponse)
     assert result.resource == {"type": 4}

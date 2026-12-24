@@ -32,13 +32,9 @@ class AutoModerationPaths:
             The guild's rules.
         """
         path = f"/guilds/{guild_id}/auto-moderation/rules"
-        return await self._client._request(
-            "GET", path, model=AutoModerationRule, many=True
-        )
+        return await self._client._request("GET", path, model=AutoModerationRule, many=True)
 
-    async def get_auto_moderation_rule(
-        self, guild_id: int, rule_id: int
-    ) -> AutoModerationRule:
+    async def get_auto_moderation_rule(self, guild_id: int, rule_id: int) -> AutoModerationRule:
         """Get a single rule.
 
         Parameters
@@ -138,6 +134,4 @@ class AutoModerationPaths:
             A reason for this action that will be displayed in the audit log, by default None
         """
         path = f"/guilds/{guild_id}/auto-moderation/rules/{rule_id}"
-        await self._client._request(
-            "DELETE", path, headers={"X-Audit-Log-Reason": reason}
-        )
+        await self._client._request("DELETE", path, headers={"X-Audit-Log-Reason": reason})

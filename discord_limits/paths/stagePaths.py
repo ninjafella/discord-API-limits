@@ -97,9 +97,7 @@ class StagePaths:
             model=StageInstance,
         )
 
-    async def delete_stage_instance(
-        self, channel_id: int, reason: str | None = None
-    ) -> None:
+    async def delete_stage_instance(self, channel_id: int, reason: str | None = None) -> None:
         """Delete a stage instance. The caller must be a moderator of the stage channel.
 
         Parameters
@@ -110,6 +108,4 @@ class StagePaths:
             A reason for this action that will be displayed in the audit log, by default None
         """
         path = f"/stage-instances/{channel_id}"
-        await self._client._request(
-            "DELETE", path, headers={"X-Audit-Log-Reason": reason}
-        )
+        await self._client._request("DELETE", path, headers={"X-Audit-Log-Reason": reason})

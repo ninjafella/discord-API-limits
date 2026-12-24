@@ -116,9 +116,7 @@ class WebhookPaths:
         path = f"/webhooks/{webhook_id}"
         return await self._client._request("GET", path, model=Webhook)
 
-    async def get_webhook_with_token(
-        self, webhook_id: int, webhook_token: str
-    ) -> Webhook:
+    async def get_webhook_with_token(self, webhook_id: int, webhook_token: str) -> Webhook:
         """Get a webhook using its token instead of the bot token.
 
         Parameters
@@ -229,9 +227,7 @@ class WebhookPaths:
             model=Webhook,
         )
 
-    async def delete_webhook(
-        self, webhook_id: int, reason: str | None = None
-    ) -> None:
+    async def delete_webhook(self, webhook_id: int, reason: str | None = None) -> None:
         """Delete a webhook. Needs the ``MANAGE_WEBHOOKS`` permission.
 
         Parameters
@@ -242,9 +238,7 @@ class WebhookPaths:
             A reason for this action that will be displayed in the audit log, by default None
         """
         path = f"/webhooks/{webhook_id}"
-        await self._client._request(
-            "DELETE", path, headers={"X-Audit-Log-Reason": reason}
-        )
+        await self._client._request("DELETE", path, headers={"X-Audit-Log-Reason": reason})
 
     async def delete_webhook_with_token(
         self, webhook_id: int, webhook_token: str, reason: str | None = None
@@ -356,8 +350,7 @@ class WebhookPaths:
             and not files
         ):
             raise InvalidParams(
-                "content, embeds, components, poll, thread_name or files must "
-                "be provided"
+                "content, embeds, components, poll, thread_name or files must be provided"
             )
 
         # Both query flags default to false on Discord's side, so only send
@@ -397,9 +390,7 @@ class WebhookPaths:
 
         if files:
             # Each uploaded file needs a matching attachments entry.
-            payload["attachments"] = _attachments_for(
-                files, payload.get("attachments")
-            )
+            payload["attachments"] = _attachments_for(files, payload.get("attachments"))
         if not wait:
             # 204 No Content: there is no message to return.
             await self._client._request(
@@ -439,9 +430,7 @@ class WebhookPaths:
         params: dict[str, Any] = {}
         if thread_id is not None:
             params["thread_id"] = thread_id
-        return await self._client._request(
-            "GET", path, params=params, auth=False, model=Message
-        )
+        return await self._client._request("GET", path, params=params, auth=False, model=Message)
 
     async def edit_webhook_message(
         self,
@@ -522,9 +511,7 @@ class WebhookPaths:
             payload["attachments"] = attachments
         if files:
             # Each uploaded file needs a matching attachments entry.
-            payload["attachments"] = _attachments_for(
-                files, payload.get("attachments")
-            )
+            payload["attachments"] = _attachments_for(files, payload.get("attachments"))
         return await self._client._request(
             "PATCH", path, json=payload, files=files, params=params, auth=False, model=Message
         )

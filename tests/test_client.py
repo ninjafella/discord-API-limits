@@ -167,9 +167,7 @@ async def test_route_without_headers_is_not_serialised(make_client):
 
 async def test_error_response_raises_with_message(make_client):
     async def forbidden(request):
-        return web.json_response(
-            {"message": "Missing Permissions", "code": 50013}, status=403
-        )
+        return web.json_response({"message": "Missing Permissions", "code": 50013}, status=403)
 
     client = await make_client([("GET", "/forbidden", forbidden)])
     with pytest.raises(Forbidden) as exc_info:
@@ -194,9 +192,7 @@ async def test_concurrent_first_requests_share_one_bucket(make_client):
         return web.json_response({"ok": True}, headers=_rl_headers(bucket="shared"))
 
     client = await make_client([("GET", "/new", handler)])
-    responses = await asyncio.gather(
-        *[client._request("GET", "/new") for _ in range(5)]
-    )
+    responses = await asyncio.gather(*[client._request("GET", "/new") for _ in range(5)])
 
     bodies = list(responses)
     assert all(b["ok"] for b in bodies)
@@ -330,15 +326,11 @@ async def test_message_ids_do_not_create_new_buckets(make_client):
     async def delete(request):
         return web.Response(status=204, headers=_rl_headers(bucket="del"))
 
-    client = await make_client(
-        [("DELETE", "/channels/{cid}/messages/{mid}", delete)]
-    )
+    client = await make_client([("DELETE", "/channels/{cid}/messages/{mid}", delete)])
     for message_id in range(100, 110):
         await client._request("DELETE", f"/channels/1/messages/{message_id}")
     assert list(client.rate_limits.buckets) == ["del:channels/1"]
-    assert list(client.rate_limits.route_hashes) == [
-        "DELETE /channels/{id}/messages/{id}"
-    ]
+    assert list(client.rate_limits.route_hashes) == ["DELETE /channels/{id}/messages/{id}"]
 
 
 # --------------------------------------------------------------------------- #
@@ -411,9 +403,7 @@ async def test_interactions_skip_the_global_pause(make_client):
     async def callback(request):
         return web.Response(status=204)
 
-    client = await make_client(
-        [("POST", "/interactions/{iid}/{token}/callback", callback)]
-    )
+    client = await make_client([("POST", "/interactions/{iid}/{token}/callback", callback)])
     await client._ensure_session()
     client.rate_limits._lock_global(1.0)
     loop = asyncio.get_running_loop()
@@ -425,7 +415,11 @@ async def test_interactions_skip_the_global_pause(make_client):
 async def test_429_scope_is_exposed(make_client, sleep_spy):
     async def shared(request):
         return web.json_response(
-            {"message": "The resource is being rate limited.", "retry_after": 0.01, "global": False},
+            {
+                "message": "The resource is being rate limited.",
+                "retry_after": 0.01,
+                "global": False,
+            },
             status=429,
             headers={"X-RateLimit-Scope": "shared"},
         )

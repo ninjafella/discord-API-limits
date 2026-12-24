@@ -124,9 +124,7 @@ async def test_message_with_file_is_sent_as_multipart(make_client):
     assert seen["content_type"] == "multipart/form-data"
     payload = json.loads(seen["parts"]["payload_json"][1])
     assert payload["content"] == "Here you go"
-    assert payload["attachments"] == [
-        {"id": 0, "filename": "chart.png", "description": "A chart"}
-    ]
+    assert payload["attachments"] == [{"id": 0, "filename": "chart.png", "description": "A chart"}]
     assert seen["parts"]["files[0]"] == ("chart.png", PNG)
 
 
@@ -161,9 +159,7 @@ async def test_sticker_upload_uses_plain_form_fields(make_client):
 
     async def create(request):
         seen["parts"] = await _read_form(request)
-        return web.json_response(
-            {"id": "5", "name": "wave", "tags": "wave"}, headers=_rl_headers()
-        )
+        return web.json_response({"id": "5", "name": "wave", "tags": "wave"}, headers=_rl_headers())
 
     client = await make_client([("POST", "/guilds/{gid}/stickers", create)])
     sticker = await client.sticker.create_guild_sticker(
@@ -219,9 +215,7 @@ async def test_edit_message_keeps_listed_attachments(capture_client):
 
 async def test_forum_post_attachments_go_in_the_message(capture_client):
     client, calls = capture_client
-    await client.channel.start_thread_in_forum(
-        1, "Post", 1440, {}, files=[File(b"x", "x.txt")]
-    )
+    await client.channel.start_thread_in_forum(1, "Post", 1440, {}, files=[File(b"x", "x.txt")])
     body = calls[-1]["json"]
     assert body["message"]["attachments"] == [{"id": 0, "filename": "x.txt"}]
     assert "attachments" not in body

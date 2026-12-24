@@ -188,9 +188,7 @@ class Model:
         80351110224678912
         """
         if not isinstance(data, Mapping):
-            raise ModelError(
-                f"{cls.__name__} expects a JSON object, got {type(data).__name__}"
-            )
+            raise ModelError(f"{cls.__name__} expects a JSON object, got {type(data).__name__}")
 
         converters = _get_converters(cls)
         kwargs: dict[str, Any] = {}
@@ -221,8 +219,7 @@ class Model:
         missing = _required[cls] - kwargs.keys()
         if missing:
             raise ModelError(
-                f"{cls.__name__} is missing required field(s): "
-                + ", ".join(sorted(missing))
+                f"{cls.__name__} is missing required field(s): " + ", ".join(sorted(missing))
             )
 
         instance = cls(**kwargs)
@@ -250,9 +247,7 @@ class Model:
             If ``data`` isn't a list, or any item fails :meth:`from_dict`.
         """
         if not isinstance(data, list):
-            raise ModelError(
-                f"Expected a JSON array of {cls.__name__}, got {type(data).__name__}"
-            )
+            raise ModelError(f"Expected a JSON array of {cls.__name__}, got {type(data).__name__}")
         return [cls.from_dict(item) for item in data]
 
     def to_dict(self) -> dict[str, Any]:
@@ -329,10 +324,7 @@ def _get_converters(cls: type) -> dict[str, _Converter]:
         if _mentions_snowflake(hint):
             snowflakes.add(f.name)
         # A field with neither a default nor a default_factory is required.
-        if (
-            f.default is dataclasses.MISSING
-            and f.default_factory is dataclasses.MISSING
-        ):
+        if f.default is dataclasses.MISSING and f.default_factory is dataclasses.MISSING:
             required.add(f.name)
 
     _converters[cls] = converters
@@ -573,9 +565,7 @@ def _dump(value: Any, *, snowflake: bool = False) -> Any:
         return [_dump(v, snowflake=snowflake) for v in value]
     if isinstance(value, dict):
         return {
-            (str(k) if snowflake and isinstance(k, int) else k): _dump(
-                v, snowflake=snowflake
-            )
+            (str(k) if snowflake and isinstance(k, int) else k): _dump(v, snowflake=snowflake)
             for k, v in value.items()
         }
     if isinstance(value, datetime.datetime):

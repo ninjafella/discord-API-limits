@@ -71,8 +71,7 @@ FATAL_CLOSE_CODES: dict[int, str] = {
     CloseCode.INVALID_API_VERSION: "the gateway API version is invalid",
     CloseCode.INVALID_INTENTS: "the intents are invalid",
     CloseCode.DISALLOWED_INTENTS: (
-        "a privileged intent was requested that isn't enabled for the bot in "
-        "the Developer Portal"
+        "a privileged intent was requested that isn't enabled for the bot in the Developer Portal"
     ),
 }
 

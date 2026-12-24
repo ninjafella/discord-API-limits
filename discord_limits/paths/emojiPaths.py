@@ -107,7 +107,6 @@ class EmojiPaths:
             model=Emoji,
         )
 
-
     async def edit_custom_emoji(
         self,
         guild_id: int,
@@ -165,6 +164,4 @@ class EmojiPaths:
             A reason for this action that will be displayed in the audit log, by default None
         """
         path = f"/guilds/{guild_id}/emojis/{emoji_id}"
-        await self._client._request(
-            "DELETE", path, headers={"X-Audit-Log-Reason": reason}
-        )
+        await self._client._request("DELETE", path, headers={"X-Audit-Log-Reason": reason})

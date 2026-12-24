@@ -1166,9 +1166,7 @@ class Gateway:
             }
         )
 
-    async def request_channel_info(
-        self, guild_id: int, fields: list[str] | None = None
-    ) -> None:
+    async def request_channel_info(self, guild_id: int, fields: list[str] | None = None) -> None:
         """Ask for extra information about a server's channels.
 
         It arrives as a ``CHANNEL_INFO`` event.

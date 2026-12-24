@@ -68,9 +68,7 @@ class ApplicationPaths:
             with that name already existed.
         """
         path = f"/applications/{application_id}/commands"
-        return await self._client._request(
-            "POST", path, json=payload, model=ApplicationCommand
-        )
+        return await self._client._request("POST", path, json=payload, model=ApplicationCommand)
 
     async def get_global_application_command(
         self, application_id: int, command_id: int
@@ -116,13 +114,9 @@ class ApplicationPaths:
         """
         path = f"/applications/{application_id}/commands/{command_id}"
         payload = dict(payload)
-        return await self._client._request(
-            "PATCH", path, json=payload, model=ApplicationCommand
-        )
+        return await self._client._request("PATCH", path, json=payload, model=ApplicationCommand)
 
-    async def delete_global_application_command(
-        self, application_id: int, command_id: int
-    ) -> None:
+    async def delete_global_application_command(self, application_id: int, command_id: int) -> None:
         """Delete a global command.
 
         Parameters
@@ -214,9 +208,7 @@ class ApplicationPaths:
             with that name already existed.
         """
         path = f"/applications/{application_id}/guilds/{guild_id}/commands"
-        return await self._client._request(
-            "POST", path, json=payload, model=ApplicationCommand
-        )
+        return await self._client._request("POST", path, json=payload, model=ApplicationCommand)
 
     async def get_guild_application_command(
         self, application_id: int, guild_id: int, command_id: int
@@ -266,9 +258,7 @@ class ApplicationPaths:
         """
         path = f"/applications/{application_id}/guilds/{guild_id}/commands/{command_id}"
         payload = dict(payload)
-        return await self._client._request(
-            "PATCH", path, json=payload, model=ApplicationCommand
-        )
+        return await self._client._request("PATCH", path, json=payload, model=ApplicationCommand)
 
     async def delete_guild_application_command(
         self, application_id: int, guild_id: int, command_id: int
@@ -354,9 +344,7 @@ class ApplicationPaths:
             The command's permissions in that guild.
         """
         path = f"/applications/{application_id}/guilds/{guild_id}/commands/{command_id}/permissions"
-        return await self._client._request(
-            "GET", path, model=GuildApplicationCommandPermissions
-        )
+        return await self._client._request("GET", path, model=GuildApplicationCommandPermissions)
 
     async def edit_application_command_permissions(
         self,

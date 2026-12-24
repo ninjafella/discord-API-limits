@@ -148,9 +148,7 @@ def test_too_many_requests_global_from_scope():
 
 
 def test_too_many_requests_defaults_when_nothing_present():
-    err = TooManyRequests(
-        ErrorContext(status=429, message="x", headers={}, raw_response={})
-    )
+    err = TooManyRequests(ErrorContext(status=429, message="x", headers={}, raw_response={}))
     assert err.retry_after == 0.0
     assert err.is_global is False
 

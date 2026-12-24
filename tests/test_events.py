@@ -204,9 +204,7 @@ def test_invite_create():
     assert isinstance(invite, InviteCreate)
     assert invite.channel_id == int(CHANNEL_ID)
     assert invite.code == "abc123"
-    assert invite.created_at == datetime.datetime(
-        2026, 12, 22, 18, tzinfo=datetime.UTC
-    )
+    assert invite.created_at == datetime.datetime(2026, 12, 22, 18, tzinfo=datetime.UTC)
     assert isinstance(invite.inviter, User)
     assert invite.max_age == 86400
     assert invite.expires_at is not None
@@ -312,9 +310,7 @@ def test_thread_list_sync():
     payload = {
         "guild_id": GUILD_ID,
         "channel_ids": [CHANNEL_ID],
-        "threads": [
-            {"id": THREAD_ID, "type": 11, "guild_id": GUILD_ID, "name": "t"}
-        ],
+        "threads": [{"id": THREAD_ID, "type": 11, "guild_id": GUILD_ID, "name": "t"}],
         "members": [
             {
                 "id": THREAD_ID,
@@ -381,9 +377,7 @@ def test_typing_start():
     typing = parse_event("TYPING_START", payload)
     assert isinstance(typing, TypingStart)
     assert typing.timestamp == 1766426400
-    assert typing.started_at == datetime.datetime.fromtimestamp(
-        1766426400, datetime.UTC
-    )
+    assert typing.started_at == datetime.datetime.fromtimestamp(1766426400, datetime.UTC)
     assert isinstance(typing.member, Member)
 
 

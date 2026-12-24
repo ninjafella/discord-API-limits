@@ -18,9 +18,7 @@ def _snowflake_for(dt: datetime.datetime) -> int:
 def test_snowflake_time_epoch():
     # A snowflake of 0 corresponds to the Discord epoch, 2015-01-01 UTC.
     result = helpers.snowflake_time(0)
-    assert result == datetime.datetime(
-        2015, 1, 1, tzinfo=datetime.UTC
-    )
+    assert result == datetime.datetime(2015, 1, 1, tzinfo=datetime.UTC)
     assert result.tzinfo is datetime.UTC
 
 

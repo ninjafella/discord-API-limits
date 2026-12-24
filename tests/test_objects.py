@@ -120,9 +120,7 @@ def test_nested_models_are_typed():
 
 def test_timestamps_become_aware_datetimes():
     msg = Message.from_dict(MESSAGE)
-    assert msg.timestamp == datetime.datetime(
-        2026, 12, 21, 12, 0, tzinfo=datetime.UTC
-    )
+    assert msg.timestamp == datetime.datetime(2026, 12, 21, 12, 0, tzinfo=datetime.UTC)
     assert msg.edited_timestamp is None
     assert msg.member.joined_at.year == 2020
 
@@ -380,9 +378,7 @@ def test_embed_colour_alias():
 
 
 def test_embed_from_dict():
-    embed = Embed.from_dict(
-        {"title": "x", "color": 5, "fields": [{"name": "a", "value": "b"}]}
-    )
+    embed = Embed.from_dict({"title": "x", "color": 5, "fields": [{"name": "a", "value": "b"}]})
     assert embed.colour == 5
     assert embed.fields[0].value == "b"
 
@@ -475,9 +471,7 @@ def test_message_pins_page():
 
 
 def test_invite_url_and_nested_guild():
-    invite = Invite.from_dict(
-        {"code": "abc123", "guild": {"id": "7", "name": "Googly"}, "uses": 3}
-    )
+    invite = Invite.from_dict({"code": "abc123", "guild": {"id": "7", "name": "Googly"}, "uses": 3})
     assert invite.url == "https://discord.gg/abc123"
     assert invite.guild.name == "Googly"
     assert invite.uses == 3

@@ -22,9 +22,7 @@ class UserPaths:
     def __init__(self, client: "DiscordClient"):
         self._client = client
 
-    async def _bearer_request(
-        self, path: str, bearer_token: str | None, **kwargs: Any
-    ) -> Any:
+    async def _bearer_request(self, path: str, bearer_token: str | None, **kwargs: Any) -> Any:
         """Send a GET with the bot token, or with ``bearer_token`` if one is given.
 
         Parameters
@@ -160,9 +158,7 @@ class UserPaths:
         if with_counts:
             params["with_counts"] = with_counts
 
-        return await self._client._request(
-            "GET", path, params=params, model=Guild, many=True
-        )
+        return await self._client._request("GET", path, params=params, model=Guild, many=True)
 
     async def get_current_user_guild_member(
         self, guild_id: int, *, bearer_token: str | None = None
@@ -252,9 +248,7 @@ class UserPaths:
 
         return await self._client._request("POST", path, json=payload, model=Channel)
 
-    async def get_connections(
-        self, *, bearer_token: str | None = None
-    ) -> list[Connection]:
+    async def get_connections(self, *, bearer_token: str | None = None) -> list[Connection]:
         """Get the current user's connected accounts (Twitch, GitHub, ...).
 
         This needs an OAuth2 bearer token with the ``connections`` scope; a
@@ -272,6 +266,4 @@ class UserPaths:
             The user's connections.
         """
         path = "/users/@me/connections"
-        return await self._bearer_request(
-            path, bearer_token, model=Connection, many=True
-        )
+        return await self._bearer_request(path, bearer_token, model=Connection, many=True)

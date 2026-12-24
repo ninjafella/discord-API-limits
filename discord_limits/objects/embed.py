@@ -272,9 +272,7 @@ class Embed(Model):
         """
         self.color = value
 
-    def set_author(
-        self, name: str, *, url: str | None = None, icon_url: str | None = None
-    ) -> Self:
+    def set_author(self, name: str, *, url: str | None = None, icon_url: str | None = None) -> Self:
         """Set the author line at the top of the embed.
 
         Parameters

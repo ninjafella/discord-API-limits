@@ -191,7 +191,12 @@ async def test_identify_payload_and_ready(fake_discord):
 
     fake, client = await fake_discord(script)
     intents = Intents.default() | Intents.MESSAGE_CONTENT
-    presence = {"status": "online", "activities": [{"name": "tests", "type": 0}], "afk": False, "since": None}
+    presence = {
+        "status": "online",
+        "activities": [{"name": "tests", "type": 0}],
+        "afk": False,
+        "since": None,
+    }
     gateway = Gateway(client, intents, shard=(0, 1), presence=presence)
     ready_events = []
 
@@ -240,7 +245,9 @@ async def test_events_reach_handlers_as_models(fake_discord):
         everything.append(name)
 
     seq = []
-    await run_until(gateway, lambda: messages and unknown and not seq.append(gateway.sequence) and seq[-1] == 3)
+    await run_until(
+        gateway, lambda: messages and unknown and not seq.append(gateway.sequence) and seq[-1] == 3
+    )
     assert isinstance(messages[0], Message) and messages[0].content == "!ping"
     assert unknown == [{"x": 1}]  # events without a model arrive as dicts
     assert everything[:3] == ["READY", "MESSAGE_CREATE", "SOMETHING_NEW"]
@@ -302,9 +309,7 @@ async def test_wait_for_with_check_and_timeout(fake_discord):
     gateway = Gateway(client, Intents.default())
     task = asyncio.create_task(gateway.connect())
     try:
-        message = await gateway.wait_for(
-            "message_create", check=lambda m: m.id == 2, timeout=5
-        )
+        message = await gateway.wait_for("message_create", check=lambda m: m.id == 2, timeout=5)
         assert message.id == 2
         with pytest.raises(asyncio.TimeoutError):
             await gateway.wait_for("GUILD_CREATE", timeout=0.05)
@@ -408,7 +413,9 @@ async def test_dropped_connection_resumes(fake_discord):
     assert received[1]["op"] == OpCode.RESUME and received[1]["d"]["seq"] == 4
 
 
-@pytest.mark.parametrize("resumable, expected_op", [(True, OpCode.RESUME), (False, OpCode.IDENTIFY)])
+@pytest.mark.parametrize(
+    "resumable, expected_op", [(True, OpCode.RESUME), (False, OpCode.IDENTIFY)]
+)
 async def test_invalid_session(fake_discord, resumable, expected_op):
     received = []
 
@@ -504,7 +511,12 @@ async def test_update_presence_sends_opcode_3(fake_discord):
     await run_until(gateway, lambda: received)
     assert received[0] == {
         "op": OpCode.PRESENCE_UPDATE,
-        "d": {"since": None, "activities": [{"name": "x", "type": 3}], "status": "idle", "afk": False},
+        "d": {
+            "since": None,
+            "activities": [{"name": "x", "type": 3}],
+            "status": "idle",
+            "afk": False,
+        },
     }
 
 
@@ -822,7 +834,12 @@ async def test_oversized_identify_raises(fake_discord):
         await conn.serve()
 
     fake, client = await fake_discord(script)
-    presence = {"status": "online", "activities": [{"name": "x" * 5000, "type": 0}], "afk": False, "since": None}
+    presence = {
+        "status": "online",
+        "activities": [{"name": "x" * 5000, "type": 0}],
+        "afk": False,
+        "since": None,
+    }
     gateway = Gateway(client, Intents.default(), presence=presence)
     with pytest.raises(InvalidParams):
         async with asyncio.timeout(5):
@@ -902,10 +919,24 @@ async def test_more_commands_send_the_right_payloads(fake_discord):
 
     await run_until(gateway, lambda: len(received) == 4)
     assert received[0]["op"] == OpCode.REQUEST_GUILD_MEMBERS
-    assert received[0]["d"] == {"guild_id": "5", "limit": 10, "presences": False, "query": "go", "nonce": "n"}
-    assert received[1]["d"] == {"guild_id": "5", "channel_id": "6", "self_mute": False, "self_deaf": True}
+    assert received[0]["d"] == {
+        "guild_id": "5",
+        "limit": 10,
+        "presences": False,
+        "query": "go",
+        "nonce": "n",
+    }
+    assert received[1]["d"] == {
+        "guild_id": "5",
+        "channel_id": "6",
+        "self_mute": False,
+        "self_deaf": True,
+    }
     assert received[2] == {"op": 31, "d": {"guild_ids": ["5"]}}
-    assert received[3] == {"op": 43, "d": {"guild_id": "5", "fields": ["status", "voice_start_time"]}}
+    assert received[3] == {
+        "op": 43,
+        "d": {"guild_id": "5", "fields": ["status", "voice_start_time"]},
+    }
 
 
 async def test_remove_handler(fake_discord):

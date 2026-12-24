@@ -120,9 +120,7 @@ class ChannelPaths:
             model=Channel,
         )
 
-    async def delete_channel(
-        self, channel_id: int, reason: str | None = None
-    ) -> Channel:
+    async def delete_channel(self, channel_id: int, reason: str | None = None) -> Channel:
         """Delete a channel, or close a private message.
 
         Parameters
@@ -196,9 +194,7 @@ class ChannelPaths:
         if around is not None:
             params["around"] = around
 
-        return await self._client._request(
-            "GET", path, params=params, model=Message, many=True
-        )
+        return await self._client._request("GET", path, params=params, model=Message, many=True)
 
     async def get_message(self, channel_id: int, message_id: int) -> Message:
         """Get a message from a channel.
@@ -335,9 +331,7 @@ class ChannelPaths:
 
         if files:
             # Each uploaded file needs a matching attachments entry.
-            payload["attachments"] = _attachments_for(
-                files, payload.get("attachments")
-            )
+            payload["attachments"] = _attachments_for(files, payload.get("attachments"))
         return await self._client._request("POST", path, json=payload, files=files, model=Message)
 
     async def crosspost_message(self, channel_id: int, message_id: int) -> Message:
@@ -374,9 +368,7 @@ class ChannelPaths:
         path = f"/channels/{channel_id}/messages/{message_id}/reactions/{quote(str(emoji))}/@me"
         await self._client._request("PUT", path)
 
-    async def remove_own_reaction(
-        self, channel_id: int, message_id: int, emoji: str
-    ) -> None:
+    async def remove_own_reaction(self, channel_id: int, message_id: int, emoji: str) -> None:
         """Remove a reaction the current user made from a message.
 
         Parameters
@@ -460,9 +452,7 @@ class ChannelPaths:
         if type is not None:
             params["type"] = type
 
-        return await self._client._request(
-            "GET", path, params=params, model=User, many=True
-        )
+        return await self._client._request("GET", path, params=params, model=User, many=True)
 
     async def clear_reactions(self, channel_id: int, message_id: int) -> None:
         """Delete all reactions on a message.
@@ -477,9 +467,7 @@ class ChannelPaths:
         path = f"/channels/{channel_id}/messages/{message_id}/reactions"
         await self._client._request("DELETE", path)
 
-    async def clear_single_reaction(
-        self, channel_id: int, message_id: int, emoji: str
-    ) -> None:
+    async def clear_single_reaction(self, channel_id: int, message_id: int, emoji: str) -> None:
         """Delete all the reactions for a given emoji on a message.
 
         Parameters
@@ -565,13 +553,9 @@ class ChannelPaths:
             payload["attachments"] = attachments
         if files:
             # Each uploaded file needs a matching attachments entry.
-            payload["attachments"] = _attachments_for(
-                files, payload.get("attachments")
-            )
+            payload["attachments"] = _attachments_for(files, payload.get("attachments"))
 
-        return await self._client._request(
-            "PATCH", path, json=payload, files=files, model=Message
-        )
+        return await self._client._request("PATCH", path, json=payload, files=files, model=Message)
 
     async def delete_message(
         self, channel_id: int, message_id: int, reason: str | None = None
@@ -592,9 +576,7 @@ class ChannelPaths:
         # Special case certain sub-rate limits
         # https://github.com/discord/discord-api-docs/issues/1092
         # https://github.com/discord/discord-api-docs/issues/1295
-        difference = datetime.datetime.now(datetime.UTC) - helpers.snowflake_time(
-            int(message_id)
-        )
+        difference = datetime.datetime.now(datetime.UTC) - helpers.snowflake_time(int(message_id))
         metadata = None
         if difference <= datetime.timedelta(seconds=10):
             metadata = "sub-10-seconds"
@@ -798,9 +780,7 @@ class ChannelPaths:
             A reason for this action that will be displayed in the audit log, by default None
         """
         path = f"/channels/{channel_id}/permissions/{overwrite_id}"
-        await self._client._request(
-            "DELETE", path, headers={"X-Audit-Log-Reason": reason}
-        )
+        await self._client._request("DELETE", path, headers={"X-Audit-Log-Reason": reason})
 
     async def follow_news_channel(
         self, channel_id: int, webhook_channel_id: int, reason: str | None = None
@@ -890,9 +870,7 @@ class ChannelPaths:
             params["before"] = _iso8601(before)
         if limit is not None:
             params["limit"] = limit
-        return await self._client._request(
-            "GET", path, params=params, model=MessagePins
-        )
+        return await self._client._request("GET", path, params=params, model=MessagePins)
 
     async def pin_message(
         self, channel_id: int, message_id: int, reason: str | None = None
@@ -912,9 +890,7 @@ class ChannelPaths:
         """
         # The old /channels/{id}/pins/{message_id} path is deprecated.
         path = f"/channels/{channel_id}/messages/pins/{message_id}"
-        await self._client._request(
-            "PUT", path, headers={"X-Audit-Log-Reason": reason}
-        )
+        await self._client._request("PUT", path, headers={"X-Audit-Log-Reason": reason})
 
     async def unpin_message(
         self, channel_id: int, message_id: int, reason: str | None = None
@@ -934,9 +910,7 @@ class ChannelPaths:
         """
         # The old /channels/{id}/pins/{message_id} path is deprecated.
         path = f"/channels/{channel_id}/messages/pins/{message_id}"
-        await self._client._request(
-            "DELETE", path, headers={"X-Audit-Log-Reason": reason}
-        )
+        await self._client._request("DELETE", path, headers={"X-Audit-Log-Reason": reason})
 
     async def add_group_recipient(
         self,
@@ -1136,17 +1110,13 @@ class ChannelPaths:
         """
         path = f"/channels/{channel_id}/threads"
         if not files and all(
-            message.get(k) is None
-            for k in ("content", "embeds", "sticker_ids", "components")
+            message.get(k) is None for k in ("content", "embeds", "sticker_ids", "components")
         ):
             raise InvalidParams(
-                "content, embeds, sticker_ids, components or files must be "
-                "provided for the message"
+                "content, embeds, sticker_ids, components or files must be provided for the message"
             )
         if auto_archive_duration not in (60, 1440, 4320, 10080):
-            raise InvalidParams(
-                "auto_archive_duration must equal to 60, 1440, 4320 or 10080"
-            )
+            raise InvalidParams("auto_archive_duration must equal to 60, 1440, 4320 or 10080")
         if rate_limit_per_user is not None and (
             rate_limit_per_user < 0 or rate_limit_per_user > 21600
         ):
@@ -1252,9 +1222,7 @@ class ChannelPaths:
         params: dict[str, Any] = {}
         if with_member is not None:
             params["with_member"] = with_member
-        return await self._client._request(
-            "GET", path, params=params, model=ThreadMember
-        )
+        return await self._client._request("GET", path, params=params, model=ThreadMember)
 
     async def get_thread_members(
         self,
@@ -1337,9 +1305,7 @@ class ChannelPaths:
         if before:
             params["before"] = _iso8601(before)
         params["limit"] = limit
-        return await self._client._request(
-            "GET", path, params=params, model=ThreadList
-        )
+        return await self._client._request("GET", path, params=params, model=ThreadList)
 
     async def get_private_archived_threads(
         self, channel_id: int, before: Timestamp | None = None, limit: int = 50
@@ -1370,9 +1336,7 @@ class ChannelPaths:
         if before:
             params["before"] = _iso8601(before)
         params["limit"] = limit
-        return await self._client._request(
-            "GET", path, params=params, model=ThreadList
-        )
+        return await self._client._request("GET", path, params=params, model=ThreadList)
 
     async def get_joined_private_archived_threads(
         self, channel_id: int, before: int | None = None, limit: int = 50
@@ -1402,6 +1366,4 @@ class ChannelPaths:
         if before:
             params["before"] = before
         params["limit"] = limit
-        return await self._client._request(
-            "GET", path, params=params, model=ThreadList
-        )
+        return await self._client._request("GET", path, params=params, model=ThreadList)

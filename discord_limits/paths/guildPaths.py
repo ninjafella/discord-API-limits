@@ -117,9 +117,7 @@ class GuildPaths:
         path = f"/guilds/{guild_id}/preview"
         return await self._client._request("GET", path, model=GuildPreview)
 
-    async def edit_guild(
-        self, guild_id: int, reason: str | None = None, **options: Any
-    ) -> Guild:
+    async def edit_guild(self, guild_id: int, reason: str | None = None, **options: Any) -> Guild:
         """Edit a guild's settings. Requires ``MANAGE_GUILD``.
 
         Parameters
@@ -151,9 +149,7 @@ class GuildPaths:
 
         payload: dict[str, Any] = {}
 
-        payload.update(
-            {k: v for k, v in options.items() if v is not None}
-        )
+        payload.update({k: v for k, v in options.items() if v is not None})
 
         return await self._client._request(
             "PATCH",
@@ -217,9 +213,7 @@ class GuildPaths:
             "name": name,
         }
 
-        payload.update(
-            {k: v for k, v in options.items() if v is not None}
-        )
+        payload.update({k: v for k, v in options.items() if v is not None})
 
         return await self._client._request(
             "POST",
@@ -347,13 +341,9 @@ class GuildPaths:
         if after is not None:
             params["after"] = after
 
-        return await self._client._request(
-            "GET", path, params=params, model=Member, many=True
-        )
+        return await self._client._request("GET", path, params=params, model=Member, many=True)
 
-    async def search_guild_members(
-        self, guild_id: int, query: str, limit: int = 1
-    ) -> list[Member]:
+    async def search_guild_members(self, guild_id: int, query: str, limit: int = 1) -> list[Member]:
         """Search a guild's members by username or nickname prefix.
 
         Parameters
@@ -385,9 +375,7 @@ class GuildPaths:
             "limit": limit,
             "query": query,
         }
-        return await self._client._request(
-            "GET", path, params=params, model=Member, many=True
-        )
+        return await self._client._request("GET", path, params=params, model=Member, many=True)
 
     async def add_guild_member(
         self,
@@ -585,13 +573,9 @@ class GuildPaths:
             A reason for this action that will be displayed in the audit log, by default None
         """
         path = f"/guilds/{guild_id}/members/{user_id}/roles/{role_id}"
-        await self._client._request(
-            "DELETE", path, headers={"X-Audit-Log-Reason": reason}
-        )
+        await self._client._request("DELETE", path, headers={"X-Audit-Log-Reason": reason})
 
-    async def kick(
-        self, user_id: int, guild_id: int, reason: str | None = None
-    ) -> None:
+    async def kick(self, user_id: int, guild_id: int, reason: str | None = None) -> None:
         """Kick a member from a guild. Requires ``KICK_MEMBERS``.
 
         Parameters
@@ -604,9 +588,7 @@ class GuildPaths:
             A reason for this action that will be displayed in the audit log, by default None
         """
         path = f"/guilds/{guild_id}/members/{user_id}"
-        await self._client._request(
-            "DELETE", path, headers={"X-Audit-Log-Reason": reason}
-        )
+        await self._client._request("DELETE", path, headers={"X-Audit-Log-Reason": reason})
 
     async def get_bans(
         self,
@@ -654,9 +636,7 @@ class GuildPaths:
         if after is not None:
             params["after"] = after
 
-        return await self._client._request(
-            "GET", path, params=params, model=Ban, many=True
-        )
+        return await self._client._request("GET", path, params=params, model=Ban, many=True)
 
     async def get_ban(self, user_id: int, guild_id: int) -> Ban:
         """Get the ban for one user. Requires ``BAN_MEMBERS`` or ``VIEW_AUDIT_LOG``.
@@ -769,9 +749,7 @@ class GuildPaths:
         payload: dict[str, Any] = {"user_ids": list(user_ids)}
         if delete_message_seconds is not None:
             if delete_message_seconds < 0 or delete_message_seconds > 604800:
-                raise InvalidParams(
-                    "delete_message_seconds must be between 0 and 604800"
-                )
+                raise InvalidParams("delete_message_seconds must be between 0 and 604800")
             payload["delete_message_seconds"] = delete_message_seconds
 
         return await self._client._request(
@@ -782,9 +760,7 @@ class GuildPaths:
             model=BulkBan,
         )
 
-    async def unban(
-        self, user_id: int, guild_id: int, *, reason: str | None = None
-    ) -> None:
+    async def unban(self, user_id: int, guild_id: int, *, reason: str | None = None) -> None:
         """Remove a user's ban from a guild. Requires ``BAN_MEMBERS``.
 
         Parameters
@@ -797,9 +773,7 @@ class GuildPaths:
             A reason for this action that will be displayed in the audit log, by default None
         """
         path = f"/guilds/{guild_id}/bans/{user_id}"
-        await self._client._request(
-            "DELETE", path, headers={"X-Audit-Log-Reason": reason}
-        )
+        await self._client._request("DELETE", path, headers={"X-Audit-Log-Reason": reason})
 
     async def get_roles(self, guild_id: int) -> list[Role]:
         """Get all roles in a guild.
@@ -981,9 +955,7 @@ class GuildPaths:
             model=Role,
         )
 
-    async def delete_role(
-        self, guild_id: int, role_id: int, reason: str | None = None
-    ) -> None:
+    async def delete_role(self, guild_id: int, role_id: int, reason: str | None = None) -> None:
         """Delete a role from a guild. Requires ``MANAGE_ROLES``.
 
         Parameters
@@ -996,9 +968,7 @@ class GuildPaths:
             A reason for this action that will be displayed in the audit log, by default None
         """
         path = f"/guilds/{guild_id}/roles/{role_id}"
-        await self._client._request(
-            "DELETE", path, headers={"X-Audit-Log-Reason": reason}
-        )
+        await self._client._request("DELETE", path, headers={"X-Audit-Log-Reason": reason})
 
     async def estimate_pruned_members(
         self, guild_id: int, days: int = 7, roles: list[int] | None = None
@@ -1178,9 +1148,7 @@ class GuildPaths:
         """
         path = f"/guilds/{guild_id}/integrations/{integration_id}"
 
-        await self._client._request(
-            "DELETE", path, headers={"X-Audit-Log-Reason": reason}
-        )
+        await self._client._request("DELETE", path, headers={"X-Audit-Log-Reason": reason})
 
     async def get_guild_widget_settings(self, guild_id: int) -> GuildWidgetSettings:
         """Get a guild's widget settings. Requires ``MANAGE_GUILD``.
@@ -1496,9 +1464,7 @@ class GuildPaths:
         """
         path = f"/guilds/{guild_id}/scheduled-events/{guild_scheduled_event_id}"
         params = {"with_user_count": with_user_count}
-        return await self._client._request(
-            "GET", path, params=params, model=ScheduledEvent
-        )
+        return await self._client._request("GET", path, params=params, model=ScheduledEvent)
 
     async def edit_scheduled_event(
         self,
@@ -1562,9 +1528,7 @@ class GuildPaths:
             A reason for this action that will be displayed in the audit log, by default None
         """
         path = f"/guilds/{guild_id}/scheduled-events/{guild_scheduled_event_id}"
-        await self._client._request(
-            "DELETE", path, headers={"X-Audit-Log-Reason": reason}
-        )
+        await self._client._request("DELETE", path, headers={"X-Audit-Log-Reason": reason})
 
     async def get_scheduled_event_users(
         self,
@@ -1690,9 +1654,7 @@ class GuildPaths:
         }
         if description is not None:
             payload["description"] = description[:120]
-        return await self._client._request(
-            "POST", path, json=payload, model=GuildTemplate
-        )
+        return await self._client._request("POST", path, json=payload, model=GuildTemplate)
 
     async def sync_template(self, guild_id: int, code: str) -> GuildTemplate:
         """Update a template to match the guild's current state.
@@ -1744,9 +1706,7 @@ class GuildPaths:
         }
         if description is not None:
             payload["description"] = description[:120]
-        return await self._client._request(
-            "PATCH", path, json=payload, model=GuildTemplate
-        )
+        return await self._client._request("PATCH", path, json=payload, model=GuildTemplate)
 
     async def delete_template(self, guild_id: int, code: str) -> GuildTemplate:
         """Delete a guild template. Requires ``MANAGE_GUILD``.
