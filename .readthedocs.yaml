@@ -16,7 +16,8 @@ sphinx:
 
 python:
   install:
-    # Install the package itself (and so its dependencies), then the docs tools.
+    # Install the package with its "docs" extra (Sphinx and the theme).
     - method: pip
       path: .
-    - requirements: docs/requirements.txt
+      extra_requirements:
+        - docs

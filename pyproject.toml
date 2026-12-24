@@ -43,7 +43,7 @@ docs = ["sphinx>=8,<10", "sphinx-rtd-theme>=3,<4"]
 # Everything needed to work on the library: tests, docs, linting and type checking.
 dev = [
     "discord_limits[test,docs]",
-    "ruff>=0.15",
+    "ruff==0.17.8",  # pinned so new lint rules only arrive when chosen
     "mypy>=1.10",
     "build>=1.2",
     "twine>=6",
@@ -51,7 +51,7 @@ dev = [
 
 [project.urls]
 Homepage = "https://github.com/ninjafella/discord-API-limits"
-Documentation = "https://discord-api-limits.readthedocs.io/"
+Documentation = "https://discord-limits.readthedocs.io/"
 Source = "https://github.com/ninjafella/discord-API-limits"
 Issues = "https://github.com/ninjafella/discord-API-limits/issues"
 

@@ -1,0 +1,5 @@
+# Extra files for the source distribution (the package itself is found by
+# pyproject.toml). The whole tests folder is included so the tests can be run
+# from an sdist, conftest.py included.
+graft tests
+global-exclude *.py[cod] __pycache__
