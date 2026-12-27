@@ -444,6 +444,8 @@ class GuildPaths:
         timeout: _Timestamp | None = None,
         reason: str | None = None,
         flags: int | None = None,
+        *,
+        remove_timeout: bool = False,
     ) -> Member:
         """Modify a member in a guild.
 
@@ -476,12 +478,22 @@ class GuildPaths:
             A reason for this action that will be displayed in the audit log, by default None
         flags : int, optional
             Guild member flags to set, by default None
+        remove_timeout : bool, optional
+            End the member's timeout now (needs ``MODERATE_MEMBERS``). Can't
+            be combined with ``timeout``. Default False.
 
         Returns
         -------
         Member
             The updated member.
+
+        Raises
+        ------
+        InvalidParams
+            If both ``timeout`` and ``remove_timeout`` are given.
         """
+        if remove_timeout and timeout is not None:
+            raise InvalidParams("Pass either timeout or remove_timeout, not both.")
         path = f"/guilds/{guild_id}/members/{user_id}"
         payload: dict[str, Any] = {}
         if nick is not None:
@@ -496,6 +508,9 @@ class GuildPaths:
             payload["channel_id"] = channel_id
         if timeout is not None:
             payload["communication_disabled_until"] = _iso(timeout)
+        elif remove_timeout:
+            # Discord removes a timeout when the field is sent as null.
+            payload["communication_disabled_until"] = None
         if flags is not None:
             payload["flags"] = flags
 

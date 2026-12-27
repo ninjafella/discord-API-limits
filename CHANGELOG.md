@@ -54,6 +54,7 @@ documented rules more closely.
   permissions, threads).
 - New endpoints: `bulk_ban`, `get_role`, `get_sticker_pack`,
   `create_guild_sticker` and `create_guild_emoji`.
+- `modify_guild_member(remove_timeout=True)` ends a member's timeout.
 - 91 models covering messages, guilds, channels, applications,
   webhooks, stickers, auto moderation, scheduled events, invites, audit logs
   and gateway events.

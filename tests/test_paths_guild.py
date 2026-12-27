@@ -95,6 +95,15 @@ async def test_modify_guild_member_returns_member_and_sends_datetime(capture_cli
     assert isinstance(member, Member) and member.nick == "n"
 
 
+async def test_modify_guild_member_can_remove_a_timeout(capture_client):
+    client, calls = capture_client
+    calls.reply = {"user": USER}
+    await client.guild.modify_guild_member(5, 1, remove_timeout=True)
+    assert calls[-1]["json"] == {"communication_disabled_until": None}
+    with pytest.raises(InvalidParams):
+        await client.guild.modify_guild_member(5, 1, timeout="2026-01-01", remove_timeout=True)
+
+
 async def test_modify_current_member_returns_member(capture_client):
     client, calls = capture_client
     calls.reply = {"user": USER, "nick": "me"}
