@@ -10,18 +10,18 @@ from discord_limits.objects import (
 if TYPE_CHECKING:
     from discord_limits.client import DiscordClient
 
-from .applicationPaths import ApplicationPaths
-from .auditPaths import AuditPaths
-from .autoModerationPaths import AutoModerationPaths
-from .channelPaths import ChannelPaths
-from .emojiPaths import EmojiPaths
-from .guildPaths import GuildPaths
-from .interationsPaths import InteractionsPaths
-from .invitePaths import InvitePaths
-from .stagePaths import StagePaths
-from .stickerPaths import StickerPaths
-from .userPaths import UserPaths
-from .webhookPaths import WebhookPaths
+from .application import ApplicationPaths
+from .audit_log import AuditPaths
+from .auto_moderation import AutoModerationPaths
+from .channel import ChannelPaths
+from .emoji import EmojiPaths
+from .guild import GuildPaths
+from .interactions import InteractionsPaths
+from .invite import InvitePaths
+from .stage import StagePaths
+from .sticker import StickerPaths
+from .user import UserPaths
+from .webhook import WebhookPaths
 
 
 class Paths:

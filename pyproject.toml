@@ -54,6 +54,7 @@ Homepage = "https://github.com/ninjafella/discord-API-limits"
 Documentation = "https://discord-limits.readthedocs.io/"
 Source = "https://github.com/ninjafella/discord-API-limits"
 Issues = "https://github.com/ninjafella/discord-API-limits/issues"
+Changelog = "https://github.com/ninjafella/discord-API-limits/blob/main/CHANGELOG.md"
 
 [tool.setuptools.dynamic]
 version = { attr = "discord_limits.__version__" }
@@ -97,10 +98,6 @@ ignore = [
     "E501",    # line length is handled by the formatter; long URLs and strings are fine
     "N818",    # exception names (InvalidParams, NoResponse, ...) are public API
 ]
-
-[tool.ruff.lint.per-file-ignores]
-# The path modules keep their 2.x names (channelPaths.py, ...).
-"discord_limits/paths/*" = ["N999"]
 
 [tool.ruff.format]
 # Docstring examples are left as written.

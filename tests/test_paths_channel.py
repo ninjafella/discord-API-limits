@@ -1,4 +1,4 @@
-"""Tests for :class:`discord_limits.paths.channelPaths.ChannelPaths`.
+"""Tests for :class:`discord_limits.paths.channel.ChannelPaths`.
 
 Each test checks the request a method builds (method, path, body, params)
 and what it returns, using the ``capture_client`` fixture so no network is
