@@ -79,8 +79,6 @@ pythonpath = ["."]
 [tool.ruff]
 line-length = 100
 target-version = "py311"
-# Old code kept for reference only; not part of the package.
-extend-exclude = ["deprecated"]
 
 [tool.ruff.lint]
 select = [

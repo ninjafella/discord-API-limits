@@ -128,7 +128,13 @@ dmypy.json
 # Pyre type checker
 .pyre/
 
-.vscode
+# Local editor settings and personal notes (never published).
+.vscode/
+*.code-workspace
 notes.txt
 file_paths.txt
-.code-workspace
+# Pre-2.0 code kept locally for reference.
+deprecated/
+# Local virtual environments.
+venv/
+.venv/
