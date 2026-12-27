@@ -14,7 +14,7 @@ __all__ = ["AutoModerationAction", "AutoModerationRule"]
 class AutoModerationAction(Model):
     """What AutoMod does when a rule is triggered.
 
-    See https://discord.com/developers/docs/resources/auto-moderation#auto-moderation-action-object
+    See https://docs.discord.com/developers/resources/auto-moderation#auto-moderation-action-object
 
     Attributes
     ----------
@@ -34,7 +34,7 @@ class AutoModerationAction(Model):
 class AutoModerationRule(Model):
     """An AutoMod rule in a server.
 
-    See https://discord.com/developers/docs/resources/auto-moderation#auto-moderation-rule-object
+    See https://docs.discord.com/developers/resources/auto-moderation#auto-moderation-rule-object
 
     Attributes
     ----------

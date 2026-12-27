@@ -14,7 +14,7 @@ __all__ = ["FollowedChannel", "Webhook"]
 class Webhook(Model):
     """A webhook: a way to post messages to a channel without a bot user.
 
-    See https://discord.com/developers/docs/resources/webhook#webhook-object
+    See https://docs.discord.com/developers/resources/webhook#webhook-object
 
     Attributes
     ----------
@@ -65,7 +65,7 @@ class Webhook(Model):
 class FollowedChannel(Model):
     """The result of following an announcement channel.
 
-    See https://discord.com/developers/docs/resources/channel#followed-channel-object
+    See https://docs.discord.com/developers/resources/channel#followed-channel-object
 
     Attributes
     ----------

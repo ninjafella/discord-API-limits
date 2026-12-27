@@ -30,7 +30,7 @@ __all__ = [
 class Ban(Model):
     """A ban in a server.
 
-    See https://discord.com/developers/docs/resources/guild#ban-object
+    See https://docs.discord.com/developers/resources/guild#ban-object
 
     Attributes
     ----------
@@ -48,7 +48,7 @@ class Ban(Model):
 class BulkBan(Model):
     """The result of banning several users at once.
 
-    See https://discord.com/developers/docs/resources/guild#bulk-guild-ban
+    See https://docs.discord.com/developers/resources/guild#bulk-guild-ban
 
     Attributes
     ----------
@@ -67,7 +67,7 @@ class BulkBan(Model):
 class GuildPreview(Model):
     """Public information about a discoverable server.
 
-    See https://discord.com/developers/docs/resources/guild#guild-preview-object
+    See https://docs.discord.com/developers/resources/guild#guild-preview-object
 
     Attributes
     ----------
@@ -108,7 +108,7 @@ class GuildPreview(Model):
 class GuildWidgetSettings(Model):
     """Whether a server's widget is enabled, and which channel it invites to.
 
-    See https://discord.com/developers/docs/resources/guild#guild-widget-settings-object
+    See https://docs.discord.com/developers/resources/guild#guild-widget-settings-object
 
     Attributes
     ----------
@@ -126,7 +126,7 @@ class GuildWidgetSettings(Model):
 class GuildWidget(Model):
     """The public data shown in a server's widget.
 
-    See https://discord.com/developers/docs/resources/guild#guild-widget-object
+    See https://docs.discord.com/developers/resources/guild#guild-widget-object
 
     Attributes
     ----------
@@ -156,7 +156,7 @@ class GuildWidget(Model):
 class WelcomeScreenChannel(Model):
     """A channel suggested on a server's welcome screen.
 
-    See https://discord.com/developers/docs/resources/guild#welcome-screen-object-welcome-screen-channel-structure
+    See https://docs.discord.com/developers/resources/guild#welcome-screen-object-welcome-screen-channel-structure
 
     Attributes
     ----------
@@ -180,7 +180,7 @@ class WelcomeScreenChannel(Model):
 class WelcomeScreen(Model):
     """The screen shown to new members of a Community server.
 
-    See https://discord.com/developers/docs/resources/guild#welcome-screen-object
+    See https://docs.discord.com/developers/resources/guild#welcome-screen-object
 
     Attributes
     ----------
@@ -198,7 +198,7 @@ class WelcomeScreen(Model):
 class GuildTemplate(Model):
     """A snapshot of a server's setup that new servers can be made from.
 
-    See https://discord.com/developers/docs/resources/guild-template#guild-template-object
+    See https://docs.discord.com/developers/resources/guild-template#guild-template-object
 
     Attributes
     ----------
@@ -241,7 +241,7 @@ class GuildTemplate(Model):
 class Integration(Model):
     """A connection between a server and something else, such as a bot.
 
-    See https://discord.com/developers/docs/resources/guild#integration-object
+    See https://docs.discord.com/developers/resources/guild#integration-object
 
     Attributes
     ----------
@@ -302,7 +302,7 @@ class Integration(Model):
 class VanityURL(Model):
     """A server's custom invite link.
 
-    See https://discord.com/developers/docs/resources/guild#get-guild-vanity-url
+    See https://docs.discord.com/developers/resources/guild#get-guild-vanity-url
 
     Attributes
     ----------
@@ -321,7 +321,7 @@ class VanityURL(Model):
 class VoiceRegion(Model):
     """A voice server region.
 
-    See https://discord.com/developers/docs/resources/voice#voice-region-object
+    See https://docs.discord.com/developers/resources/voice#voice-region-object
 
     Attributes
     ----------

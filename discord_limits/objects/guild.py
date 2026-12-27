@@ -20,7 +20,7 @@ __all__ = ["Guild", "Member", "Role"]
 class Role(Model):
     """A role in a server.
 
-    See https://discord.com/developers/docs/topics/permissions#role-object
+    See https://docs.discord.com/developers/topics/permissions#role-object
 
     Attributes
     ----------
@@ -102,7 +102,7 @@ class Member(Model):
     ``MESSAGE_UPDATE`` events, because the message's ``author`` already holds
     it.
 
-    See https://discord.com/developers/docs/resources/guild#guild-member-object
+    See https://docs.discord.com/developers/resources/guild#guild-member-object
 
     Attributes
     ----------
@@ -207,7 +207,7 @@ class Guild(Model):
     ``owner``, ``permissions`` and ``features``, so nearly every field has a
     default.
 
-    See https://discord.com/developers/docs/resources/guild#guild-object
+    See https://docs.discord.com/developers/resources/guild#guild-object
 
     Attributes
     ----------

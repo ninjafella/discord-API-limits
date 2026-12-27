@@ -11,7 +11,7 @@ __all__ = ["GatewayBot", "SessionStartLimit"]
 class SessionStartLimit(Model):
     """How many more gateway sessions the bot may start today.
 
-    See https://discord.com/developers/docs/events/gateway#session-start-limit-object
+    See https://docs.discord.com/developers/events/gateway#session-start-limit-object
 
     Attributes
     ----------
@@ -35,7 +35,7 @@ class SessionStartLimit(Model):
 class GatewayBot(Model):
     """The gateway URL, plus the bot's recommended shard count and limits.
 
-    See https://discord.com/developers/docs/events/gateway#get-gateway-bot
+    See https://docs.discord.com/developers/events/gateway#get-gateway-bot
 
     Attributes
     ----------

@@ -1,6 +1,6 @@
-"""Type aliases and ``TypedDict`` definitions used across ``discord_limits``.
+"""Type aliases used in ``discord_limits`` signatures.
 
-These exist to make signatures self-describing for type checkers and IDE
+They make signatures self-describing for type checkers and IDE
 autocomplete. At runtime they are plain ``str``/``dict`` types.
 
 Attributes
@@ -8,128 +8,24 @@ Attributes
 TokenType : typing.Literal
     The accepted values for a client's ``token_type``: ``"bot"``,
     ``"bearer"``, ``"user"`` or ``None``.
-PathStr : type
-    Alias of ``str``. A *bucket path*, the key the client builds for a
-    request before its bucket is known, e.g. ``"GET:/channels/123/messages"``.
-BucketHash : type
-    Alias of ``str``. The opaque bucket identifier Discord sends in the
-    ``X-RateLimit-Bucket`` header.
 JSONDict : type
-    Alias of ``Dict[str, Any]``. A JSON object sent as a request body.
-RequestData : type
-    Alias of ``Optional[Dict[str, Any]]``. A request body that may be absent.
+    Alias of ``dict[str, Any]``: a decoded JSON object.
 RequestHeaders : type
-    Alias of ``Dict[str, str]``. HTTP headers for a request.
+    Alias of ``dict[str, str]``: request headers.
 RequestParams : type
-    Alias of ``Dict[str, Any]``. Query-string parameters for a request.
+    Alias of ``dict[str, Any]``: query string parameters.
 """
 
-from datetime import datetime
-from typing import Any, Literal, TypedDict
+from typing import Any, Literal
 
 __all__ = [
-    "BucketHash",
-    "BucketInfo",
-    "DiscordResponse",
-    "ErrorResponse",
     "JSONDict",
-    "PathStr",
-    "RateLimitHeaders",
-    "RequestData",
     "RequestHeaders",
     "RequestParams",
     "TokenType",
 ]
 
-# Basic type aliases
 TokenType = Literal["bot", "bearer", "user"] | None
-PathStr = str
-BucketHash = str
 JSONDict = dict[str, Any]
-
-RequestData = dict[str, Any] | None
 RequestHeaders = dict[str, str]
 RequestParams = dict[str, Any]
-
-
-class RateLimitHeaders(TypedDict, total=False):
-    """The rate-limit headers Discord sends on a response.
-
-    All keys are optional and every value is a string, exactly as it
-    appears in the HTTP header.
-
-    Attributes
-    ----------
-    limit : str
-        ``X-RateLimit-Limit``: requests allowed per window.
-    remaining : str
-        ``X-RateLimit-Remaining``: requests left in the current window.
-    reset : str
-        ``X-RateLimit-Reset``: Unix timestamp (seconds, may be fractional)
-        at which the bucket refills.
-    reset_after : str
-        ``X-RateLimit-Reset-After``: seconds until the bucket refills.
-    bucket : str
-        ``X-RateLimit-Bucket``: the bucket hash.
-    retry_after : str
-        ``Retry-After``: seconds to wait after a 429.
-    """
-
-    limit: str  # X-RateLimit-Limit
-    remaining: str  # X-RateLimit-Remaining
-    reset: str  # X-RateLimit-Reset
-    reset_after: str  # X-RateLimit-Reset-After
-    bucket: str  # X-RateLimit-Bucket
-    retry_after: str  # retry-after
-
-
-class DiscordResponse(TypedDict, total=False):
-    """Common fields of a Discord error body.
-
-    Attributes
-    ----------
-    code : int
-        Discord's JSON error code.
-    message : str
-        Discord's human-readable error message.
-    """
-
-    code: int
-    message: str
-
-
-class ErrorResponse(DiscordResponse):
-    """A Discord error body, including the per-field ``errors`` object.
-
-    Attributes
-    ----------
-    errors : dict
-        Nested description of which request fields were invalid (sent with
-        400 Bad Request responses).
-    """
-
-    errors: dict[str, Any]
-
-
-class BucketInfo(TypedDict):
-    """A snapshot of a :class:`~discord_limits.rate_limits.BucketHandler`'s state.
-
-    Attributes
-    ----------
-    limit : int or None
-        Requests allowed per window.
-    remaining : int or None
-        Requests left in the current window.
-    reset : datetime.datetime or None
-        When the bucket refills.
-    retry_after : float or None
-        The most recent 429 cooldown, in seconds.
-    bucket_hash : str
-        The bucket hash.
-    """
-
-    limit: int | None
-    remaining: int | None
-    reset: datetime | None
-    retry_after: float | None
-    bucket_hash: str

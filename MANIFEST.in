@@ -2,4 +2,5 @@
 # pyproject.toml). The whole tests folder is included so the tests can be run
 # from an sdist, conftest.py included.
 graft tests
+include CHANGELOG.md
 global-exclude *.py[cod] __pycache__

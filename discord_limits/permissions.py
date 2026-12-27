@@ -17,8 +17,8 @@ This follows the calculation in Discord's documentation:
    they can't mention everyone, send TTS messages, attach files or embed
    links either.
 
-See https://discord.com/developers/docs/topics/permissions#permission-overwrites
-and https://discord.com/developers/docs/topics/permissions#implicit-permissions
+See https://docs.discord.com/developers/topics/permissions#permission-overwrites
+and https://docs.discord.com/developers/topics/permissions#implicit-permissions
 
 Notes
 -----

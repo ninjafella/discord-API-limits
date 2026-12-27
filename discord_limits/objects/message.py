@@ -31,7 +31,7 @@ class MessageType(enum.IntEnum):
     Most messages are :attr:`DEFAULT` or :attr:`REPLY`. The rest are system
     messages, such as "X joined the server" or "X pinned a message".
 
-    See https://discord.com/developers/docs/resources/message#message-object-message-types
+    See https://docs.discord.com/developers/resources/message#message-object-message-types
     """
 
     #: A normal message.
@@ -203,7 +203,7 @@ class Message(Model):
     unless the bot has the ``MESSAGE_CONTENT`` intent, or the message
     mentions the bot, or it's a DM.
 
-    See https://discord.com/developers/docs/resources/message#message-object
+    See https://docs.discord.com/developers/resources/message#message-object
 
     Attributes
     ----------
@@ -359,7 +359,7 @@ class Message(Model):
 class MessagePin(Model):
     """A pinned message and when it was pinned.
 
-    See https://discord.com/developers/docs/resources/message#message-pin-object
+    See https://docs.discord.com/developers/resources/message#message-pin-object
 
     Attributes
     ----------
@@ -377,7 +377,7 @@ class MessagePin(Model):
 class MessagePins(Model):
     """A page of a channel's pinned messages, newest pin first.
 
-    See https://discord.com/developers/docs/resources/message#get-channel-pins
+    See https://docs.discord.com/developers/resources/message#get-channel-pins
 
     Attributes
     ----------

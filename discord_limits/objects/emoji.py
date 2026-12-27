@@ -17,7 +17,7 @@ class Emoji(Model):
     Discord uses the same object for both. For a Unicode emoji ``id`` is
     ``None`` and ``name`` is the emoji character itself, e.g. ``"👀"``.
 
-    See https://discord.com/developers/docs/resources/emoji#emoji-object
+    See https://docs.discord.com/developers/resources/emoji#emoji-object
 
     Attributes
     ----------

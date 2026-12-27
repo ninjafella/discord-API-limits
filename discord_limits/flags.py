@@ -53,7 +53,7 @@ class Intents(enum.IntFlag):
     Developer Portal, and bots in 100 or more servers need Discord's
     approval to use them.
 
-    See https://discord.com/developers/docs/events/gateway#list-of-intents
+    See https://docs.discord.com/developers/events/gateway#list-of-intents
 
     Examples
     --------
@@ -149,7 +149,7 @@ class Permissions(enum.IntFlag):
     ``MANAGE_ROLES`` is "Manage Permissions" on a channel, ``USE_VAD`` is
     "Use Voice Activity" and ``MODERATE_MEMBERS`` is "Timeout Members".
 
-    See https://discord.com/developers/docs/topics/permissions#permissions-bitwise-permission-flags
+    See https://docs.discord.com/developers/topics/permissions#permissions-bitwise-permission-flags
 
     Examples
     --------

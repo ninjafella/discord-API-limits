@@ -16,7 +16,7 @@ __all__ = ["ScheduledEvent", "ScheduledEventUser", "StageInstance"]
 class ScheduledEvent(Model):
     """An event scheduled in a server.
 
-    See https://discord.com/developers/docs/resources/guild-scheduled-event#guild-scheduled-event-object
+    See https://docs.discord.com/developers/resources/guild-scheduled-event#guild-scheduled-event-object
 
     Attributes
     ----------
@@ -80,7 +80,7 @@ class ScheduledEvent(Model):
 class ScheduledEventUser(Model):
     """A user who is interested in a scheduled event.
 
-    See https://discord.com/developers/docs/resources/guild-scheduled-event#guild-scheduled-event-user-object
+    See https://docs.discord.com/developers/resources/guild-scheduled-event#guild-scheduled-event-user-object
 
     Attributes
     ----------
@@ -102,7 +102,7 @@ class ScheduledEventUser(Model):
 class StageInstance(Model):
     """A live stage in a stage channel.
 
-    See https://discord.com/developers/docs/resources/stage-instance#stage-instance-object
+    See https://docs.discord.com/developers/resources/stage-instance#stage-instance-object
 
     Attributes
     ----------

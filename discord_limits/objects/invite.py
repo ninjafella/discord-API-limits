@@ -22,7 +22,7 @@ class Invite(Model):
     sent by the endpoints that list a channel's or server's invites, and by
     creating an invite.
 
-    See https://discord.com/developers/docs/resources/invite#invite-object
+    See https://docs.discord.com/developers/resources/invite#invite-object
 
     Attributes
     ----------

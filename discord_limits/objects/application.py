@@ -25,7 +25,7 @@ __all__ = [
 class ApplicationCommandOptionChoice(Model):
     """One of the fixed choices offered for a command option.
 
-    See https://discord.com/developers/docs/interactions/application-commands#application-command-object-application-command-option-choice-structure
+    See https://docs.discord.com/developers/interactions/application-commands#application-command-object-application-command-option-choice-structure
 
     Attributes
     ----------
@@ -49,7 +49,7 @@ class ApplicationCommandOption(Model):
     Sub-commands and sub-command groups are options too, holding their own
     nested :attr:`options`.
 
-    See https://discord.com/developers/docs/interactions/application-commands#application-command-object-application-command-option-structure
+    See https://docs.discord.com/developers/interactions/application-commands#application-command-object-application-command-option-structure
 
     Attributes
     ----------
@@ -101,7 +101,7 @@ class ApplicationCommandOption(Model):
 class ApplicationCommand(Model):
     """A slash command, user command or message command.
 
-    See https://discord.com/developers/docs/interactions/application-commands#application-command-object
+    See https://docs.discord.com/developers/interactions/application-commands#application-command-object
 
     Attributes
     ----------
@@ -177,7 +177,7 @@ class ApplicationCommand(Model):
 class ApplicationCommandPermission(Model):
     """Whether a role, user or channel may use a command.
 
-    See https://discord.com/developers/docs/interactions/application-commands#application-command-permissions-object-application-command-permissions-structure
+    See https://docs.discord.com/developers/interactions/application-commands#application-command-permissions-object-application-command-permissions-structure
 
     Attributes
     ----------
@@ -199,7 +199,7 @@ class ApplicationCommandPermission(Model):
 class GuildApplicationCommandPermissions(Model):
     """The permission overrides for a command (or the whole app) in a server.
 
-    See https://discord.com/developers/docs/interactions/application-commands#application-command-permissions-object-guild-application-command-permissions-structure
+    See https://docs.discord.com/developers/interactions/application-commands#application-command-permissions-object-guild-application-command-permissions-structure
 
     Attributes
     ----------
@@ -224,7 +224,7 @@ class GuildApplicationCommandPermissions(Model):
 class Application(Model):
     """A Discord application (the thing a bot belongs to).
 
-    See https://discord.com/developers/docs/resources/application#application-object
+    See https://docs.discord.com/developers/resources/application#application-object
 
     Attributes
     ----------
@@ -316,7 +316,7 @@ class Application(Model):
 class AuthorizationInformation(Model):
     """What an OAuth2 bearer token was granted.
 
-    See https://discord.com/developers/docs/topics/oauth2#get-current-authorization-information
+    See https://docs.discord.com/developers/topics/oauth2#get-current-authorization-information
 
     Attributes
     ----------

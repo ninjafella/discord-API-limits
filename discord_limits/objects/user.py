@@ -17,7 +17,7 @@ CDN = "https://cdn.discordapp.com"
 class User(Model):
     """A Discord user (or bot account).
 
-    See https://discord.com/developers/docs/resources/user#user-object
+    See https://docs.discord.com/developers/resources/user#user-object
 
     Attributes
     ----------
@@ -155,7 +155,7 @@ class Connection(Model):
 
     Needs an OAuth2 token with the ``connections`` scope.
 
-    See https://discord.com/developers/docs/resources/user#connection-object
+    See https://docs.discord.com/developers/resources/user#connection-object
 
     Attributes
     ----------

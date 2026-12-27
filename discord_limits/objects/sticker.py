@@ -14,7 +14,7 @@ __all__ = ["Sticker", "StickerPack"]
 class Sticker(Model):
     """A sticker that can be sent in messages.
 
-    See https://discord.com/developers/docs/resources/sticker#sticker-object
+    See https://docs.discord.com/developers/resources/sticker#sticker-object
 
     Attributes
     ----------
@@ -62,7 +62,7 @@ class Sticker(Model):
 class StickerPack(Model):
     """A pack of standard stickers.
 
-    See https://discord.com/developers/docs/resources/sticker#sticker-pack-object
+    See https://docs.discord.com/developers/resources/sticker#sticker-pack-object
 
     Attributes
     ----------

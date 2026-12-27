@@ -124,7 +124,7 @@ class Embed(Model):
     can be chained. ``colour`` is accepted as an alias for Discord's
     ``color``, both in the constructor and as an attribute.
 
-    See https://discord.com/developers/docs/resources/message#embed-object
+    See https://docs.discord.com/developers/resources/message#embed-object
 
     Parameters
     ----------

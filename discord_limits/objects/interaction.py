@@ -26,7 +26,7 @@ __all__ = [
 class InteractionType(enum.IntEnum):
     """What triggered an interaction.
 
-    See https://discord.com/developers/docs/interactions/receiving-and-responding#interaction-object-interaction-type
+    See https://docs.discord.com/developers/interactions/receiving-and-responding#interaction-object-interaction-type
     """
 
     #: Discord checking an HTTP interactions endpoint is alive.
@@ -179,7 +179,7 @@ class InteractionData(Model):
 class Interaction(Model):
     """A slash command, button press, select menu choice, modal submit, etc.
 
-    See https://discord.com/developers/docs/interactions/receiving-and-responding#interaction-object
+    See https://docs.discord.com/developers/interactions/receiving-and-responding#interaction-object
 
     Attributes
     ----------
@@ -268,7 +268,7 @@ class InteractionCallbackResponse(Model):
     """What Discord sends back for an interaction response sent with
     ``with_response=True``.
 
-    See https://discord.com/developers/docs/interactions/receiving-and-responding#interaction-callback-interaction-callback-response-object
+    See https://docs.discord.com/developers/interactions/receiving-and-responding#interaction-callback-interaction-callback-response-object
 
     Attributes
     ----------

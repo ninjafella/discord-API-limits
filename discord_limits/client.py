@@ -244,10 +244,6 @@ class DiscordClient(Paths):
     max_attempts : int, optional
         The maximum number of attempts per request, including the first.
         Retries happen on 429 and 5xx responses. Default 3.
-    worker_count : int, optional
-        Deprecated and has no effect. Passing anything other than the
-        default 3 emits a :class:`DeprecationWarning`. Kept so existing code
-        doesn't break.
 
     Attributes
     ----------
@@ -276,8 +272,6 @@ class DiscordClient(Paths):
     UserWarning
         If ``api_version`` is lower than 9 (deprecated by Discord), or
         ``token_type`` is ``'user'``.
-    DeprecationWarning
-        If ``worker_count`` is passed with a value other than 3.
 
     Examples
     --------
@@ -288,10 +282,9 @@ class DiscordClient(Paths):
 
         async def main():
             async with DiscordClient("TOKEN", "bot") as client:
-                response = await client.channel.create_message(
-                    channel_id, content="Hello"
-                )
-                message = await response.json()
+                # Returns a Message model.
+                message = await client.channel.create_message(channel_id, content="Hello")
+                print(message.id)
 
         asyncio.run(main())
     """
@@ -303,7 +296,6 @@ class DiscordClient(Paths):
         api_version: int = 10,
         suppress_warnings: bool = False,
         max_attempts: int = 3,
-        worker_count: int = 3,
     ) -> None:
         self._closed: bool = False
         # Set before anything that might warn, since the warning helpers read
@@ -320,16 +312,6 @@ class DiscordClient(Paths):
             warnings.warn(
                 f"API version {api_version} is now deprecated by Discord, some endpoints may not work as expected.",
                 UserWarning,
-                stacklevel=2,
-            )
-
-        # ``worker_count`` used to size a pool of queue workers. The queue
-        # was removed (requests now run directly on the caller's task), so
-        # the parameter is accepted but ignored.
-        if worker_count != 3 and not suppress_warnings:
-            warnings.warn(
-                "The 'worker_count' parameter is deprecated and no longer has any effect.",
-                DeprecationWarning,
                 stacklevel=2,
             )
 
